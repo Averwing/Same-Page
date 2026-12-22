@@ -198,7 +198,7 @@ local function Build()
     SP.NewRound(f.dungeon:GetText())
   end)
   Text(f, "GameFontDisableSmall", 16, -420, 292,
-    "Ask in chat lets players without the addon reply in party chat.")
+    "Someone doesn't have the addon? Press Ask in chat. Their party chat replies show up here.")
 
   -- Right: the group
   f.verdict = Text(f, "GameFontNormalLarge", 330, -34, 330, "")
@@ -250,7 +250,9 @@ function SP.Refresh()
 
   f.send:SetEnabled(SP.draft.time ~= nil and SP.draft.style ~= nil)
   local mine = SP.round and SP.answers[UnitGUID("player")]
-  f.send:SetText(mine and "Update my answers" or "Send my answers")
+  f.send:SetText(SP.draft.time == nil and "Pick how long you have first"
+    or SP.draft.style == nil and "Pick a kind of run first"
+    or mine and "Update my answers" or "Send my answers")
 
   local roster = SP.Roster()
   local r = SP.Compare(roster, SP.answers)
@@ -259,6 +261,8 @@ function SP.Refresh()
     f.verdict:SetTextColor(1, 0.82, 0)
   else
     local text, kind = SP.Verdict(r)
+    -- a long list of names would run into the rows below
+    if kind == "wait" and #r.waiting > 2 then text = "Waiting for " .. #r.waiting .. " answers" end
     f.verdict:SetText(text)
     f.verdict:SetTextColor(unpack(COLORS[kind]))
   end
@@ -286,7 +290,6 @@ function SP.Refresh()
   end
   f.detail:SetText(table.concat(lines, "\n"))
   f.share:SetEnabled(SP.round ~= nil)
-  f.ask:SetEnabled(not SP.InInstance())
   local left = #SP.QuestsToShare()
   f.shareQuests:SetEnabled(left > 0 or next(SP.shared) ~= nil)
   f.shareQuests:SetText(left > 0 and ("Share next dungeon quest (%d left)"):format(left)
