@@ -1,5 +1,17 @@
 # Same Page - Changelog
 
+## v1.0.4
+
+**Release name:** Same Page v1.0.4
+
+### Fixed
+
+- No more pop-ups mid-run. The window opens once when your group first enters a dungeon. It stays closed when you die and run back in, however long the run takes, and after a relog or /reload.
+
+### Good to know
+
+- It opens again for a different dungeon or a new group. Type /samepage to open it yourself at any time.
+
 ## v1.0.3
 
 **Release name:** Same Page v1.0.3

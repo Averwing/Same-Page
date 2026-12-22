@@ -105,6 +105,7 @@ function SP.NewRound(dungeon)
     id = ("%d%03d"):format(GetServerTime(), math.random(0, 999)),
     dungeon = SP.Clean(dungeon, 40),
   }
+  SamePageDB.run.round = SP.round.id
   wipe(SP.answers)
   SP.reminded = nil
   SendRound()
@@ -132,7 +133,11 @@ local function UseRound(id)
   wipe(SP.draft.quests)
   SP.draft.first = nil
   SP.reminded = nil
-  SP.Popup()
+  -- After a /reload the group sends the same check again, so do not open for it twice.
+  if SamePageDB.run.round ~= id then
+    SamePageDB.run.round = id
+    SP.Popup()
+  end
   return true
 end
 
@@ -256,23 +261,22 @@ function SP.CheckReminder()
 end
 
 function SP.Reset()
-  SP.round, SP.reminded, SP.demo, SP.entered = nil, nil, nil, nil
+  SP.round, SP.reminded, SP.demo = nil, nil, nil
+  SamePageDB.run = { places = {} }
   wipe(SP.shared)
   wipe(SP.answers); wipe(SP.draft.quests); wipe(queue)
   SP.draft.first = nil
   SP.Refresh()
 end
 
--- Opens the window when your party goes through a dungeon portal.
+-- Opens the window the first time your party goes into a dungeon, and not again for that dungeon
+-- while you stay in the group. SamePageDB.run remembers this through deaths, relogs and /reload.
 local function OnEnterDungeon()
   local name, kind = GetInstanceInfo()
   if kind ~= "party" or not name or name == "" or not SP.CanSend() then return end
-  if SP.entered ~= name then
-    wipe(SP.shared)
-  elseif GetTime() - (SP.enteredAt or 0) < 1800 then
-    return -- running back in after a death
-  end
-  SP.entered, SP.enteredAt = name, GetTime()
+  if SamePageDB.run.places[name] then return end
+  SamePageDB.run.places[name] = true
+  wipe(SP.shared)
   if SP.round and SP.round.dungeon == "" then SP.round.dungeon = SP.Clean(name, 40) end
   local answered = SP.round and SP.answers[UnitGUID("player")]
   local toShare = #SP.QuestsToShare()
@@ -285,7 +289,7 @@ local wasGrouped, groupSize, questTimer = false, 0, false
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
   "CHAT_MSG_ADDON", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "PLAYER_REGEN_ENABLED",
-  "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE" }) do
+  "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "PLAYER_LOGOUT" }) do
   ev:RegisterEvent(e)
 end
 ev:SetScript("OnEvent", function(_, e, ...)
@@ -293,6 +297,11 @@ ev:SetScript("OnEvent", function(_, e, ...)
     if ... == ADDON then
       SamePageDB = SamePageDB or {}
       if SamePageDB.popup == nil then SamePageDB.popup = true end
+      -- Forget the last group if you have been logged out for an hour.
+      local run = SamePageDB.run
+      if not run or not run.places or GetServerTime() - (run.at or 0) > 3600 then
+        SamePageDB.run = { places = {} }
+      end
       C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
       C_Timer.NewTicker(20, SP.CheckReminder)
     end
@@ -305,6 +314,8 @@ ev:SetScript("OnEvent", function(_, e, ...)
     if not SP.demo then OnPartyChat((...), (select(12, ...))) end
   elseif e == "PLAYER_REGEN_ENABLED" then
     if SP.popupPending then SP.popupPending = nil; SP.Popup() end
+  elseif e == "PLAYER_LOGOUT" then -- also fires on /reload
+    SamePageDB.run.at = GetServerTime()
   elseif e == "ZONE_CHANGED_NEW_AREA" then
     SP.NoteZone()
   elseif e == "QUEST_LOG_UPDATE" then -- fires in bursts
