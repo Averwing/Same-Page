@@ -1,5 +1,22 @@
 # Same Page - Changelog
 
+## v1.0.2
+
+**Release name:** Same Page v1.0.2
+
+### New
+
+- Opens at the portal. When your party enters a dungeon, the window now opens by itself if you haven't answered yet or have quests to share. The dungeon name is filled in for you.
+- Share dungeon quests. A new button offers your party the quests you have for that dungeon. It skips quests everyone already has, and includes any quests you ticked. You can also type /samepage quests.
+- Works inside the dungeon. Answers can now be sent and received after you go in. If the game is holding addon messages, such as during a boss fight, yours go out afterwards.
+
+### Good to know
+
+- The game only lets an addon share one quest per click, so press the button once for each quest. It shows how many are left.
+- Ask in chat and Share result still need to be used before you go inside.
+- Use /samepage popup to stop the window opening by itself.
+- Everyone in the party needs v1.0.2 to send and receive answers inside the dungeon.
+
 ## v1.0.1
 
 **Release name:** Same Page v1.0.1

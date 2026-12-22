@@ -1,4 +1,4 @@
-SAME PAGE v1.0.1 for World of Warcraft: Forever 1.60.1
+SAME PAGE v1.0.2 for World of Warcraft: Forever 1.60.1
 
 INSTALL
 1. Close the game.
@@ -7,10 +7,12 @@ INSTALL
 
 USE
 /samepage         open or close the window
+/samepage quests  share your next quest for this dungeon
 /samepage demo    try it alone with a made-up group (nothing is sent)
 /samepage popup   turn opening by itself on or off
 
-Do the check before anyone enters the dungeon. Works in parties, not raids.
+The window opens by itself when your party enters a dungeon. Doing the check
+before you go in is still best. Works in parties, not raids.
 Players without the addon can answer in party chat after you press Ask in chat:
   45 full
   60 quick new
