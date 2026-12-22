@@ -7,6 +7,7 @@ SP.ASK_TAG = "Same Page:"
 SP.round = nil    -- { id, dungeon, asked }
 SP.answers = {}   -- [guid] = { time, style, first, quests = { {id,title} }, at, viaChat }
 SP.draft = { quests = {} }
+SP.shared = {}    -- [questID] = true once offered to this group
 
 function SP.Clean(s, max)
   s = tostring(s or ""):gsub("[%c|]", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
@@ -158,4 +159,21 @@ function SP.ParseChat(text)
   if not a.time and not a.style and a.first == nil then return nil end
   if need and need ~= "" then a.quests[1] = { id = 0, title = need } end
   return a
+end
+
+local function Plain(s)
+  return (tostring(s or ""):lower():gsub("[^%w\128-\255 ]", ""):gsub("^the ", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
+-- quests: from SP.MyQuests. Keeps the ones for this dungeon: listed under its name in the quest log,
+-- ticked by you, or marked as a dungeon quest in the zone the entrance is in.
+function SP.ForDungeon(quests, dungeon, zone, ticked)
+  local want, out = Plain(dungeon), {}
+  zone = Plain(zone)
+  for _, q in ipairs(quests) do
+    local head = Plain(q.header)
+    local match = #want >= 4 and #head >= 4 and (head:find(want, 1, true) or want:find(head, 1, true))
+    if match or ticked[q.id] or (q.dungeon and zone ~= "" and head == zone) then out[#out + 1] = q end
+  end
+  return out
 end

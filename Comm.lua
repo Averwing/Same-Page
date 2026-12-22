@@ -2,12 +2,15 @@
 local ADDON, SP = ...
 local PREFIX, SEP = "SamePage", "\t"
 local queue, sending, warned = {}, false, false
+local held, lastRoster = false, nil
 local lastReply, replyPending = -100, false
 
 local function Say(msg) print("|cff66ccffSame Page|r: " .. msg) end
 SP.Say = Say
 
 function SP.InInstance() return (IsInInstance()) and true or false end
+
+local function Secret(v) return issecretvalue and issecretvalue(v) or false end
 
 function SP.Roster()
   if SP.demo then return SP.demo end
@@ -16,11 +19,14 @@ function SP.Roster()
     for i = 1, 4 do
       local u = "party" .. i
       if UnitExists(u) then
-        local g = UnitGUID(u)
-        if g then out[#out + 1] = { guid = g, name = UnitName(u) or "?" } end
+        local g, n = UnitGUID(u), UnitName(u)
+        -- The game can hide who is who for a moment, so use the last list we could read.
+        if Secret(g) or Secret(n) then return lastRoster or out end
+        if g then out[#out + 1] = { guid = g, name = n or "?" } end
       end
     end
   end
+  lastRoster = out
   return out
 end
 
@@ -29,17 +35,26 @@ local function InRoster(guid)
   return false
 end
 
-function SP.CanSend()
-  return not SP.demo and IsInGroup() and not IsInRaid() and not SP.InInstance()
-end
+function SP.CanSend() return not SP.demo and IsInGroup() and not IsInRaid() end
+-- Party chat written by the addon stays outside the dungeon.
+function SP.CanChat() return SP.CanSend() and not SP.InInstance() end
 
--- One message every 0.2s, retrying when the game says to slow down.
+-- One message every 0.2s, retrying when the game says to slow down or is holding messages (boss fights).
 local function Pump()
   local msg = queue[1]
   if not msg then sending = false; return end
   if not SP.CanSend() then wipe(queue); sending = false; return end
   sending = true
-  local res = C_ChatInfo.SendAddonMessage(PREFIX, msg, "PARTY")
+  local locked = C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
+  local res = locked and 11 or C_ChatInfo.SendAddonMessage(PREFIX, msg, "PARTY")
+  if res == 11 then
+    if not held then
+      held = true
+      Say("the game is holding addon messages right now. Yours will go out as soon as it allows them.")
+    end
+    C_Timer.After(5, Pump)
+    return
+  end
   if res == 3 or res == 8 then C_Timer.After(1.5, Pump); return end
   if type(res) == "number" and res ~= 0 or res == false then
     wipe(queue); sending = false
@@ -49,12 +64,21 @@ local function Pump()
     end
     return
   end
+  held = false
   table.remove(queue, 1)
   C_Timer.After(0.2, Pump)
 end
 
 local function Send(...)
   if not SP.CanSend() then return end
+  -- Newer answers replace older ones still waiting to go out.
+  local kind = ...
+  if kind ~= "Q" then
+    for i = #queue, 1, -1 do
+      local k = queue[i]:sub(1, 1)
+      if k == kind or (kind == "A" and k == "Q") then table.remove(queue, i) end
+    end
+  end
   queue[#queue + 1] = table.concat({ ... }, SEP)
   if not sending then Pump() end
 end
@@ -158,7 +182,7 @@ local function PartyChat(text)
 end
 
 function SP.AskInChat(dungeon)
-  if not SP.CanSend() then Say("join a party first, and do this before you go inside."); return end
+  if not SP.CanChat() then Say("join a party first, and do this before you go inside."); return end
   if not SP.round then SP.NewRound(dungeon) end
   SP.round.asked = true
   PartyChat(SP.ASK_TAG .. ' how long do you have, and full or quick run? Reply like "45 full" or "60 quick new" (new = first time). Add "need <quest>" for a quest.')
@@ -180,17 +204,16 @@ end
 
 function SP.ShareResult()
   if SP.demo then for _, l in ipairs(SP.SummaryLines()) do Say(l) end; return end
-  if not SP.CanSend() then Say("results can only be shared in a party, outside the dungeon."); return end
+  if not SP.CanChat() then Say("results can only be shared in a party, outside the dungeon."); return end
   if not SP.round then Say("nobody has answered yet."); return end
   for i, l in ipairs(SP.SummaryLines()) do
-    C_Timer.After((i - 1) * 0.4, function() if SP.CanSend() then PartyChat(l) end end)
+    C_Timer.After((i - 1) * 0.4, function() if SP.CanChat() then PartyChat(l) end end)
   end
 end
 
 local function OnPartyChat(text, guid)
-  -- Inside instances chat is hidden from addons, so leave it alone.
-  if SP.InInstance() or IsInRaid() or not SP.round then return end
-  if issecretvalue and (issecretvalue(text) or issecretvalue(guid)) then return end
+  if IsInRaid() or not SP.round then return end
+  if Secret(text) or Secret(guid) then return end -- the game hides chat during boss fights
   if text:sub(1, #SP.ASK_TAG) == SP.ASK_TAG then SP.round.asked = true; return end
   if not SP.round.asked or not guid or guid == UnitGUID("player") or not InRoster(guid) then return end
   local old = SP.answers[guid]
@@ -227,16 +250,36 @@ function SP.CheckReminder()
 end
 
 function SP.Reset()
-  SP.round, SP.reminded, SP.demo = nil, nil, nil
+  SP.round, SP.reminded, SP.demo, SP.entered = nil, nil, nil, nil
+  wipe(SP.shared)
   wipe(SP.answers); wipe(SP.draft.quests); wipe(queue)
   SP.draft.first = nil
   SP.Refresh()
 end
 
-local wasGrouped = false
+-- Opens the window when your party goes through a dungeon portal.
+local function OnEnterDungeon()
+  local name, kind = GetInstanceInfo()
+  if kind ~= "party" or not name or name == "" or not SP.CanSend() then return end
+  if SP.entered ~= name then
+    wipe(SP.shared)
+  elseif GetTime() - (SP.enteredAt or 0) < 1800 then
+    return -- running back in after a death
+  end
+  SP.entered, SP.enteredAt = name, GetTime()
+  if SP.round and SP.round.dungeon == "" then SP.round.dungeon = SP.Clean(name, 40) end
+  local answered = SP.round and SP.answers[UnitGUID("player")]
+  local toShare = #SP.QuestsToShare()
+  if answered and toShare == 0 then return end
+  SP.Popup(toShare > 0 and ("you have %d quest%s to share for %s. Type /samepage to open the window.")
+    :format(toShare, toShare == 1 and "" or "s", name) or ("type /samepage to do the group check for " .. name .. "."))
+end
+
+local wasGrouped, groupSize, questTimer = false, 0, false
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
-  "CHAT_MSG_ADDON", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "PLAYER_REGEN_ENABLED" }) do
+  "CHAT_MSG_ADDON", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "PLAYER_REGEN_ENABLED",
+  "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE" }) do
   ev:RegisterEvent(e)
 end
 ev:SetScript("OnEvent", function(_, e, ...)
@@ -248,15 +291,30 @@ ev:SetScript("OnEvent", function(_, e, ...)
       C_Timer.NewTicker(20, SP.CheckReminder)
     end
   elseif e == "CHAT_MSG_ADDON" then
-    if SP.demo or SP.InInstance() then return end
+    if SP.demo then return end
     local prefix, msg, channel = ...
-    if issecretvalue and (issecretvalue(prefix) or issecretvalue(msg)) then return end
+    if Secret(prefix) or Secret(msg) or Secret(channel) then return end
     if prefix == PREFIX and channel == "PARTY" then SP.OnMessage(msg) end
   elseif e == "CHAT_MSG_PARTY" or e == "CHAT_MSG_PARTY_LEADER" then
     if not SP.demo then OnPartyChat((...), (select(12, ...))) end
   elseif e == "PLAYER_REGEN_ENABLED" then
     if SP.popupPending then SP.popupPending = nil; SP.Popup() end
+  elseif e == "ZONE_CHANGED_NEW_AREA" then
+    SP.NoteZone()
+  elseif e == "QUEST_LOG_UPDATE" then -- fires in bursts
+    if not questTimer then
+      questTimer = true
+      C_Timer.After(0.5, function() questTimer = false; SP.Refresh() end)
+    end
   else -- entering the world or a roster change
+    if e == "PLAYER_ENTERING_WORLD" then
+      SP.NoteZone()
+      local login, reload = ...
+      if SP.InInstance() and not login and not reload then C_Timer.After(3, OnEnterDungeon) end
+    end
+    local size = GetNumGroupMembers()
+    if size > groupSize then wipe(SP.shared) end -- someone new may need the quests
+    groupSize = size
     local grouped = IsInGroup() and not IsInRaid()
     if grouped and (not wasGrouped or e == "PLAYER_ENTERING_WORLD") then
       if SP.demo then SP.Reset() end

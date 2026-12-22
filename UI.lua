@@ -41,13 +41,15 @@ end
 
 -- Your quests, dungeon quests first.
 function SP.MyQuests()
-  local out = {}
+  local out, header = {}, ""
   if not (C_QuestLog and C_QuestLog.GetInfo) then return out end
   for i = 1, C_QuestLog.GetNumQuestLogEntries() do
     local q = C_QuestLog.GetInfo(i)
+    if q and q.isHeader then header = q.title or "" end
     if q and not q.isHeader and not q.isHidden and q.questID and q.title then
       local tag = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(q.questID)
-      out[#out + 1] = { id = q.questID, title = q.title, dungeon = tag and tag.tagID == 81 or false }
+      out[#out + 1] = { id = q.questID, title = q.title, dungeon = tag and tag.tagID == 81 or false,
+        header = header }
     end
   end
   table.sort(out, function(a, b)
@@ -55,6 +57,67 @@ function SP.MyQuests()
     return a.title < b.title
   end)
   return out
+end
+
+-- Remembers the last zone outside, which is where the dungeon entrance is.
+function SP.NoteZone()
+  if SamePageDB and not SP.InInstance() then
+    local z = GetRealZoneText()
+    if z and z ~= "" then SamePageDB.zone = z end
+  end
+end
+
+function SP.DungeonName()
+  if SP.InInstance() then return (GetInstanceInfo()) end
+  local typed = f and f.dungeon:GetText() or ""
+  return typed ~= "" and typed or SP.round and SP.round.dungeon or ""
+end
+
+-- True when everyone else in the party already has the quest.
+local function EveryoneHas(id)
+  if not C_QuestLog.IsUnitOnQuest then return false end
+  local others = false
+  for i = 1, 4 do
+    local u = "party" .. i
+    if UnitExists(u) then
+      others = true
+      local on = C_QuestLog.IsUnitOnQuest(u, id)
+      if issecretvalue and issecretvalue(on) or not on then return false end
+    end
+  end
+  return others
+end
+
+-- Quests for this dungeon that can still be offered to someone in the party.
+function SP.QuestsToShare()
+  local out, ticked, name = {}, {}, SP.DungeonName()
+  if SP.demo or not IsInGroup() or IsInRaid() or name == "" then return out end
+  for _, q in ipairs(SP.draft.quests) do ticked[q.id] = true end
+  for _, q in ipairs(SP.ForDungeon(SP.MyQuests(), name, SamePageDB.zone, ticked)) do
+    if not SP.shared[q.id] and C_QuestLog.IsPushableQuest(q.id) and not EveryoneHas(q.id) then
+      out[#out + 1] = q
+    end
+  end
+  return out
+end
+
+-- The game allows one shared quest per click or typed command, so each press offers the next one.
+function SP.ShareNextQuest()
+  if not IsInGroup() or IsInRaid() then SP.Say("join a party to share quests."); return end
+  if SP.DungeonName() == "" then SP.Say("type the dungeon name first, or go inside."); return end
+  local list = SP.QuestsToShare()
+  if #list == 0 and next(SP.shared) then
+    wipe(SP.shared) -- pressed again after the last one: start over
+    list = SP.QuestsToShare()
+  end
+  local q = list[1]
+  if not q then SP.Say("no quests to share for " .. SP.DungeonName() .. "."); return end
+  local index = C_QuestLog.GetLogIndexForQuestID(q.id)
+  if not index then return end
+  SP.shared[q.id] = true
+  QuestLogPushQuest(index)
+  SP.Say(("shared %s. %s"):format(q.title, #list > 1 and (#list - 1) .. " left, press again for the next one." or "That was the last one."))
+  SP.Refresh()
 end
 
 local function ToggleQuest(q)
@@ -67,7 +130,7 @@ end
 
 local function Build()
   f = CreateFrame("Frame", "SamePageFrame", UIParent, "BasicFrameTemplateWithInset")
-  f:SetSize(680, 470)
+  f:SetSize(680, 496)
   f:SetPoint("CENTER")
   f:SetFrameStrata("HIGH")
   f:SetClampedToScreen(true)
@@ -123,7 +186,6 @@ local function Build()
   f.noQuests = Text(f, "GameFontDisable", 18, -214, 280, "Your quest log is empty.")
 
   f.send = Button(f, 16, -364, 292, "Send my answers", function()
-    if SP.InInstance() then SP.Say("do this before you go inside. Addons can't talk to each other in there."); return end
     if IsInRaid() then SP.Say("this works in parties of five, not raids."); return end
     f.dungeon:ClearFocus()
     SP.Submit(f.dungeon:GetText())
@@ -131,7 +193,6 @@ local function Build()
   f.ask = Button(f, 16, -390, 144, "Ask in chat", function() SP.AskInChat(f.dungeon:GetText()) end)
   f.new = Button(f, 164, -390, 144, "Start over", function()
     if SP.demo then SP.Reset(); return end
-    if SP.InInstance() then SP.Say("start a new check outside the dungeon."); return end
     wipe(SP.draft.quests)
     SP.draft.first = nil
     SP.NewRound(f.dungeon:GetText())
@@ -152,7 +213,8 @@ local function Build()
   f.detail = Text(f, "GameFontHighlightSmall", 330, -242, 330, "")
   f.detail:SetHeight(176)
   f.detail:SetSpacing(3)
-  f.share = Button(f, 330, -430, 330, "Share result in party chat", SP.ShareResult)
+  f.shareQuests = Button(f, 330, -430, 330, "Share dungeon quests", SP.ShareNextQuest)
+  f.share = Button(f, 330, -456, 330, "Share result in party chat", SP.ShareResult)
 end
 
 function SP.Refresh()
@@ -165,6 +227,8 @@ function SP.Refresh()
   f.first:SetChecked(SP.draft.first and true or false)
   if SP.round and SP.round.dungeon ~= "" and not f.dungeon:HasFocus() then
     f.dungeon:SetText(SP.round.dungeon)
+  elseif f.dungeon:GetText() == "" and SP.InInstance() and not f.dungeon:HasFocus() then
+    f.dungeon:SetText(SP.Clean((GetInstanceInfo()), 40))
   end
 
   local quests = SP.MyQuests()
@@ -222,6 +286,11 @@ function SP.Refresh()
   end
   f.detail:SetText(table.concat(lines, "\n"))
   f.share:SetEnabled(SP.round ~= nil)
+  f.ask:SetEnabled(not SP.InInstance())
+  local left = #SP.QuestsToShare()
+  f.shareQuests:SetEnabled(left > 0 or next(SP.shared) ~= nil)
+  f.shareQuests:SetText(left > 0 and ("Share next dungeon quest (%d left)"):format(left)
+    or next(SP.shared) and "Share dungeon quests again" or "No dungeon quests to share")
 end
 
 function SP.Show()
@@ -234,8 +303,8 @@ function SamePage_Toggle()
   if f and f:IsShown() then f:Hide() else SP.Show() end
 end
 
-function SP.Popup()
-  if not SamePageDB.popup then SP.Say("your group started a check. Type /samepage to answer."); return end
+function SP.Popup(note)
+  if not SamePageDB.popup then SP.Say(note or "your group started a check. Type /samepage to answer."); return end
   if InCombatLockdown() then SP.popupPending = true; return end
   SP.Show()
 end
@@ -261,9 +330,10 @@ SLASH_SAMEPAGE1, SLASH_SAMEPAGE2 = "/samepage", "/spg"
 SlashCmdList.SAMEPAGE = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "demo" then SP.Demo()
+  elseif msg == "quests" then SP.ShareNextQuest()
   elseif msg == "popup" then
     SamePageDB.popup = not SamePageDB.popup
     SP.Say("opening by itself is now " .. (SamePageDB.popup and "on." or "off."))
-  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage demo shows an example. /samepage popup turns auto-open on or off.")
+  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage demo shows an example. /samepage popup turns auto-open on or off.")
   else SamePage_Toggle() end
 end
