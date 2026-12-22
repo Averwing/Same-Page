@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Same Page
 ## Notes: Compare time, quests, pace and first-timers before a dungeon, so nobody has to leave mid-run.
-## Version: 1.0.0
+## Version: 1.0.1
 ## Category: Dungeons & Raids
 ## SavedVariables: SamePageDB
 ## AddonCompartmentFunc: SamePage_Toggle

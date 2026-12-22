@@ -106,40 +106,56 @@ function SP.Verdict(r)
   return "You're all on the same page!", "ok"
 end
 
--- Reads replies such as "45 full", "1h quick new", "no limit, either, need The Defias Brotherhood".
+-- Reads replies such as "45 full", "1h 30m quick new", "no limit, either, need The Defias Brotherhood".
 -- Every word must be recognised, so ordinary chat is ignored.
 local WORDS = {
   full = "full", clear = "skip", quick = "quick", fast = "quick", run = "skip",
   any = "any", either = "any", new = "first", first = "first", time = "skip",
   min = "skip", mins = "skip", minutes = "skip", m = "skip",
-  no = "no", limit = "limit",
+  no = "no", ["not"] = "no", limit = "limit",
+  h = "hour", hr = "hour", hrs = "hour", hour = "hour", hours = "hour",
 }
 function SP.ParseChat(text)
   local head, need = text, nil
   local s, e = text:lower():find("%f[%a]need%f[%A]")
   if s then head, need = text:sub(1, s - 1), SP.Clean(text:sub(e + 1), 60) end
-  local a, sawNo = { quests = {} }, false
-  for w in head:lower():gmatch("[^%s,;%.!%+/]+") do
+  head = head:lower()
+    -- "1.5h" becomes "90m"
+    :gsub("(%d+)[%.,](%d+)%s*(%a+)", function(whole, part, unit)
+      if WORDS[unit] == "hour" then
+        return ("%dm"):format(math.floor(tonumber(whole .. "." .. part) * 60 + 0.5))
+      end
+    end)
+    :gsub("(%d+h)(%d+)", "%1 %2") -- "1h30" becomes "1h 30"
+    :gsub("[,;%.!]", " , ")       -- punctuation ends a "no"
+  local a, no, hours, mins, noLimit = { quests = {} }, false, nil, nil, false
+  for w in head:gmatch("[^%s%+/]+") do
     local n = w:match("^(%d+)m?$") or w:match("^(%d+)mins?$")
     local h = w:match("^(%d+)h$") or w:match("^(%d+)hrs?$")
     local k = WORDS[w]
-    if h then a.time = tonumber(h) * 60
-    elseif n then a.time = tonumber(n)
-    elseif w == "h" or w == "hr" or w == "hour" or w == "hours" then
-      if not a.time or a.time > 12 then return nil end
-      a.time = a.time * 60
-    elseif k == "full" or k == "quick" or k == "any" then a.style = k
-    elseif k == "first" then a.first = true
-    elseif k == "no" then sawNo = true
+    if w == "," then no = false
+    elseif h then hours, no = tonumber(h), false
+    elseif n then mins, no = tonumber(n), false
+    elseif k == "hour" then
+      if not mins or mins > 12 then return nil end
+      hours, mins = mins, nil
+    elseif k == "full" or k == "quick" or k == "any" then
+      if no then return nil end -- "no quick" does not say what they do want
+      a.style = k
+    elseif k == "first" then a.first, no = not no, false
+    elseif k == "no" then no = true
     elseif k == "limit" then
-      if not sawNo then return nil end
-      a.time = 0
+      if not no then return nil end
+      noLimit, no = true, false
     elseif k ~= "skip" then return nil end
   end
-  if a.time and a.time ~= 0 and (a.time < 5 or a.time > 720) then return nil end
-  if need and need ~= "" then a.quests[1] = { id = 0, title = need } end
-  if not a.time and not a.style and not a.first and #a.quests == 0 then return nil end
+  if noLimit then a.time = 0
+  elseif hours or mins then
+    a.time = (hours or 0) * 60 + (mins or 0)
+    if a.time < 5 or a.time > 720 then return nil end
+  end
   -- "need heals" on its own is normal party talk, not a reply
-  if not a.time and not a.style and not a.first then return nil end
+  if not a.time and not a.style and a.first == nil then return nil end
+  if need and need ~= "" then a.quests[1] = { id = 0, title = need } end
   return a
 end

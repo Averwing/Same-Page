@@ -2,7 +2,7 @@
 local ADDON, SP = ...
 local PREFIX, SEP = "SamePage", "\t"
 local queue, sending, warned = {}, false, false
-local lastHello = -100
+local lastReply, replyPending = -100, false
 
 local function Say(msg) print("|cff66ccffSame Page|r: " .. msg) end
 SP.Say = Say
@@ -67,7 +67,8 @@ local function SendMine()
   local me = UnitGUID("player")
   local a = SP.round and SP.answers[me]
   if not a then return end
-  Send("A", SP.round.id, me, a.time or "", a.style or "", a.first and 1 or 0)
+  Send("A", SP.round.id, me, a.time or "", a.style or "", a.first and 1 or 0,
+    math.max(0, math.floor(GetTime() - a.at))) -- seconds since answering, so a re-send keeps the clock
   for i, q in ipairs(a.quests) do Send("Q", SP.round.id, me, i, q.id, q.title) end
 end
 
@@ -101,6 +102,7 @@ local function UseRound(id)
   SP.round = { id = id, dungeon = "" }
   wipe(SP.answers)
   wipe(SP.draft.quests)
+  SP.draft.first = nil
   SP.reminded = nil
   SP.Popup()
   return true
@@ -115,9 +117,12 @@ function SP.OnMessage(msg)
   if not guid or guid == UnitGUID("player") or not InRoster(guid) then return end
 
   if kind == "H" then
-    if SP.round and GetTime() - lastHello > 5 then
-      lastHello = GetTime()
-      C_Timer.After(0.5 + math.random() * 2, function()
+    -- One reply covers everyone who asked before it goes out. Later askers get their own.
+    if SP.round and not replyPending then
+      replyPending = true
+      local wait = math.max(0.5 + math.random() * 2, lastReply + 5 - GetTime())
+      C_Timer.After(wait, function()
+        replyPending, lastReply = false, GetTime()
         if SP.round then SendRound(); SendMine() end
       end)
     end
@@ -129,9 +134,13 @@ function SP.OnMessage(msg)
   elseif kind == "A" then
     local t = tonumber(f[4])
     if t and (t ~= t or t < 0 or t > 720) then t = nil end
+    t = t and math.floor(t)
+    local old, age, at = SP.answers[guid], tonumber(f[7]), GetTime()
+    if age and age >= 0 and age <= 86400 then at = at - age
+    elseif old and not old.viaChat and old.time == t then at = old.at end -- v1.0.0 sends no age
     SP.answers[guid] = {
-      time = t and math.floor(t), style = STYLES[f[5]] and f[5] or nil,
-      first = f[6] == "1", quests = {}, at = GetTime(),
+      time = t, style = STYLES[f[5]] and f[5] or nil,
+      first = f[6] == "1", quests = {}, at = at,
     }
   elseif kind == "Q" then
     local a, i = SP.answers[guid], tonumber(f[4])
@@ -189,12 +198,12 @@ local function OnPartyChat(text, guid)
   local a = SP.ParseChat(text)
   if not a then return end
   if old then
-    a.time = a.time or old.time
+    if not a.time then a.time, a.at = old.time, old.at end
     a.style = a.style or old.style
-    a.first = a.first or old.first
+    if a.first == nil then a.first = old.first end
     if #a.quests == 0 then a.quests = old.quests end
   end
-  a.viaChat, a.at = true, GetTime()
+  a.viaChat, a.at = true, a.at or GetTime()
   SP.answers[guid] = a
   SP.Refresh()
 end
@@ -220,6 +229,7 @@ end
 function SP.Reset()
   SP.round, SP.reminded, SP.demo = nil, nil, nil
   wipe(SP.answers); wipe(SP.draft.quests); wipe(queue)
+  SP.draft.first = nil
   SP.Refresh()
 end
 

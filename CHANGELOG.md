@@ -1,5 +1,20 @@
 # Same Page - Changelog
 
+## v1.0.1
+
+**Release name:** Same Page v1.0.1
+
+### Fixed
+
+- Time reminder. The clock no longer restarts when someone joins the party or goes through a loading screen, so the 10 minute warning comes on time.
+- Chat replies. "1h 30m", "1h30" and "1.5h" are now read correctly, and "not new" or "no new" no longer marks someone as a first-timer.
+- Joining close together. When players join within a few seconds of each other, each one now gets the check that's already under way.
+- First-time tick. "It's my first time here" now clears for each new check, so it can't carry over to a dungeon you already know.
+
+### Good to know
+
+- Works with v1.0.0, but everyone in the party should update to get all the fixes.
+
 ## v1.0.0
 
 **Release name:** Same Page v1.0.0

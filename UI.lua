@@ -133,6 +133,7 @@ local function Build()
     if SP.demo then SP.Reset(); return end
     if SP.InInstance() then SP.Say("start a new check outside the dungeon."); return end
     wipe(SP.draft.quests)
+    SP.draft.first = nil
     SP.NewRound(f.dungeon:GetText())
   end)
   Text(f, "GameFontDisableSmall", 16, -420, 292,
