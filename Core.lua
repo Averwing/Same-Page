@@ -114,6 +114,11 @@ local WORDS = {
   any = "any", either = "any", new = "first", first = "first", time = "skip",
   min = "skip", mins = "skip", minutes = "skip", m = "skip",
   no = "no", ["not"] = "no", limit = "limit",
+  -- everyday words around an answer
+  i = "skip", im = "skip", ["i'm"] = "skip", ive = "skip", ["i've"] = "skip", have = "skip", got = "skip",
+  about = "skip", around = "skip", only = "skip", like = "skip", its = "skip", ["it's"] = "skip", my = "skip",
+  me = "skip", ["for"] = "skip", here = "skip", ok = "skip", sure = "skip", please = "skip", ["and"] = "skip",
+  fullclear = "full", quickrun = "quick", whatever = "any", anything = "any",
   h = "hour", hr = "hour", hrs = "hour", hour = "hour", hours = "hour",
 }
 function SP.ParseChat(text)
@@ -135,6 +140,7 @@ function SP.ParseChat(text)
     local h = w:match("^(%d+)h$") or w:match("^(%d+)hrs?$")
     local k = WORDS[w]
     if w == "," then no = false
+    elseif w == "an" then mins, no = 1, false -- "an hour"
     elseif h then hours, no = tonumber(h), false
     elseif n then mins, no = tonumber(n), false
     elseif k == "hour" then

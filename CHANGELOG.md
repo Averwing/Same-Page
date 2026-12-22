@@ -1,5 +1,24 @@
 # Same Page - Changelog
 
+## v1.0.3
+
+**Release name:** Same Page v1.0.3
+
+### New
+
+- Ask in chat works inside the dungeon. Players without the addon can answer in party chat after you've gone in, and their answers show up in your window.
+- Share result works inside the dungeon too, so everyone can read it in party chat.
+- More natural replies. Answers like "I have an hour, quick run" and "about 45 min, whatever" are now understood.
+
+### Fixed
+
+- The send button now tells you what to pick first instead of only being greyed out.
+- The "Waiting for" text no longer runs into the player names in a full party.
+
+### Good to know
+
+- The game blocks addon chat during boss fights. If you press a chat button then, you'll be told to press it again afterwards.
+
 ## v1.0.2
 
 **Release name:** Same Page v1.0.2

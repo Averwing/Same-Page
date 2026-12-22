@@ -36,8 +36,13 @@ local function InRoster(guid)
 end
 
 function SP.CanSend() return not SP.demo and IsInGroup() and not IsInRaid() end
--- Party chat written by the addon stays outside the dungeon.
-function SP.CanChat() return SP.CanSend() and not SP.InInstance() end
+local function Locked() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false end
+-- Party chat works inside dungeons too, except while the game locks chat (boss fights).
+function SP.CanChat()
+  if not SP.CanSend() then return false, "join a party first." end
+  if Locked() then return false, "the game blocks addon chat during this fight. Press it again afterwards." end
+  return true
+end
 
 -- One message every 0.2s, retrying when the game says to slow down or is holding messages (boss fights).
 local function Pump()
@@ -45,8 +50,7 @@ local function Pump()
   if not msg then sending = false; return end
   if not SP.CanSend() then wipe(queue); sending = false; return end
   sending = true
-  local locked = C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
-  local res = locked and 11 or C_ChatInfo.SendAddonMessage(PREFIX, msg, "PARTY")
+  local res = Locked() and 11 or C_ChatInfo.SendAddonMessage(PREFIX, msg, "PARTY")
   if res == 11 then
     if not held then
       held = true
@@ -182,7 +186,8 @@ local function PartyChat(text)
 end
 
 function SP.AskInChat(dungeon)
-  if not SP.CanChat() then Say("join a party first, and do this before you go inside."); return end
+  local ok, why = SP.CanChat()
+  if not ok then Say(why); return end
   if not SP.round then SP.NewRound(dungeon) end
   SP.round.asked = true
   PartyChat(SP.ASK_TAG .. ' how long do you have, and full or quick run? Reply like "45 full" or "60 quick new" (new = first time). Add "need <quest>" for a quest.')
@@ -204,7 +209,8 @@ end
 
 function SP.ShareResult()
   if SP.demo then for _, l in ipairs(SP.SummaryLines()) do Say(l) end; return end
-  if not SP.CanChat() then Say("results can only be shared in a party, outside the dungeon."); return end
+  local ok, why = SP.CanChat()
+  if not ok then Say(why); return end
   if not SP.round then Say("nobody has answered yet."); return end
   for i, l in ipairs(SP.SummaryLines()) do
     C_Timer.After((i - 1) * 0.4, function() if SP.CanChat() then PartyChat(l) end end)

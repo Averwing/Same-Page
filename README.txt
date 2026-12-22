@@ -1,4 +1,4 @@
-SAME PAGE v1.0.2 for World of Warcraft: Forever 1.60.1
+SAME PAGE v1.0.3 for World of Warcraft: Forever 1.60.1
 
 INSTALL
 1. Close the game.
@@ -13,7 +13,8 @@ USE
 
 The window opens by itself when your party enters a dungeon. Doing the check
 before you go in is still best. Works in parties, not raids.
-Players without the addon can answer in party chat after you press Ask in chat:
+Players without the addon can answer in party chat after you press Ask in chat,
+inside or outside the dungeon:
   45 full
   60 quick new
   1h 30m either
