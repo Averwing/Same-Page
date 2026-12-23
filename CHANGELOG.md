@@ -4,33 +4,109 @@
 
 **Release name:** Same Page v1.0.8
 
+### Changed
+
+- The treasure map minimap button now sits in a round gold frame, so it matches your other minimap buttons.
+
+### Please note
+
+- This version has a new picture file. Close WoW completely and start it again after updating. A /reload is not enough.
+
+## v1.0.7
+
+**Release name:** Same Page v1.0.7
+
 ### New
 
-- Treasure map look. The window is now a weathered old map that your whole party writes on. Your own note is a scrap of the map, pinned down with a dagger, and each player is a stop on the trail to the X.
+- Treasure map look. The shared page is now a weathered old map with burnt edges, fold marks, a compass and faded drawings. Your own note is a scrap of the map, pinned down with a dagger.
+- Your party is a trail on the map. Each player is a stop along the way, marked once they've answered, and the trail ends at the X.
 - A ribbon shows where you stand: "All agreed" or "Talk first".
-- Minimap button. Left-click opens or closes the window, right-click turns opening by itself on or off, and you can drag it around the minimap. Type /samepage minimap to hide it.
-- Opens at the portal. The window opens by itself the first time your party enters a dungeon, with the dungeon name filled in. It stays closed when you die and run back in.
-- Share dungeon quests. A new button offers your party the quests you have for that dungeon, and skips the ones everyone already has. You can also type /samepage quests.
-- Works inside the dungeon. You can send and receive answers, ask in chat and share the result after you've gone in.
-- More natural chat replies. Players without the addon can answer with things like "I have an hour, quick run" or "about 45 min, whatever".
+- New minimap button: a scrap of treasure map with an X.
+
+### Please note
+
+- This version has new picture files and fonts. Close WoW completely and start it again after updating. A /reload is not enough.
+
+## v1.0.6
+
+**Release name:** Same Page v1.0.6
+
+### New
+
+- A look of its own, taken from the name. The window is now one sheet of paper that your whole party writes on. You fill in your own note, clipped to the side, and it becomes your line on the page.
+- Everyone writes in their own ink, and your choices are circled by hand.
+- A stamp shows where you stand: "All agreed" when everyone is on the same page, or "Talk first" when something needs settling.
+- New minimap button: a pinned page with one line of ink for each player.
 
 ### Changed
 
-- The send button now says "Add to the page", or "Update my line" once you've answered. If something is missing, it tells you what to pick first.
+- The send button now says "Add to the page", or "Update my line" once you've answered.
+
+### Please note
+
+- This version has new picture files and fonts. Close WoW completely and start it again after updating. A /reload is not enough.
+
+## v1.0.5
+
+**Release name:** Same Page v1.0.5
+
+### New
+
+- A whole new look. The window is now an open journal, with your answers on the left page and your party on the right.
+- Minimap button. Left-click opens or closes the window, right-click turns opening by itself on or off, and you can drag it around the minimap. Type /samepage minimap to hide it.
+- Each player has a seal that shows at a glance whether they've answered.
+
+### Please note
+
+- This version adds new picture files. Close WoW completely and start it again after updating. A /reload is not enough.
+
+## v1.0.4
+
+**Release name:** Same Page v1.0.4
 
 ### Fixed
 
+- No more pop-ups mid-run. The window opens once when your group first enters a dungeon. It stays closed when you die and run back in, however long the run takes, and after a relog or /reload.
+
+### Good to know
+
+- It opens again for a different dungeon or a new group. Type /samepage to open it yourself at any time.
+
+## v1.0.3
+
+**Release name:** Same Page v1.0.3
+
+### New
+
+- Ask in chat works inside the dungeon. Players without the addon can answer in party chat after you've gone in, and their answers show up in your window.
+- Share result works inside the dungeon too, so everyone can read it in party chat.
+- More natural replies. Answers like "I have an hour, quick run" and "about 45 min, whatever" are now understood.
+
+### Fixed
+
+- The send button now tells you what to pick first instead of only being greyed out.
 - The "Waiting for" text no longer runs into the player names in a full party.
 
 ### Good to know
 
+- The game blocks addon chat during boss fights. If you press a chat button then, you'll be told to press it again afterwards.
+
+## v1.0.2
+
+**Release name:** Same Page v1.0.2
+
+### New
+
+- Opens at the portal. When your party enters a dungeon, the window now opens by itself if you haven't answered yet or have quests to share. The dungeon name is filled in for you.
+- Share dungeon quests. A new button offers your party the quests you have for that dungeon. It skips quests everyone already has, and includes any quests you ticked. You can also type /samepage quests.
+- Works inside the dungeon. Answers can now be sent and received after you go in. If the game is holding addon messages, such as during a boss fight, yours go out afterwards.
+
+### Good to know
+
 - The game only lets an addon share one quest per click, so press the button once for each quest. It shows how many are left.
-- The game blocks addon chat during boss fights. Your answers go out afterwards, and the chat buttons tell you to press them again.
-- Everyone in the party should update, because older versions can't send or receive answers inside the dungeon.
-
-### Please note
-
-- This version adds new picture files and fonts. Close WoW completely and start it again after updating. A /reload is not enough.
+- Ask in chat and Share result still need to be used before you go inside.
+- Use /samepage popup to stop the window opening by itself.
+- Everyone in the party needs v1.0.2 to send and receive answers inside the dungeon.
 
 ## v1.0.1
 
