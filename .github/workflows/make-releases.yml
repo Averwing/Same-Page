@@ -1,0 +1,46 @@
+# One-time job: tags v1.0.0 to v1.0.8 and makes a GitHub release for each. It does not touch CurseForge.
+name: Make releases
+on:
+  push:
+    branches: [make-releases]
+permissions:
+  contents: write
+jobs:
+  releases:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag and release every version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          while read -r tag commit; do
+            version=$(git show "$commit:SamePage.toc" | sed -n 's/^## Version: *//p' | tr -d '\r ')
+            [ "v$version" = "$tag" ] || { echo "::error::$commit is $version, not $tag"; exit 1; }
+            if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              git tag -a "$tag" "$commit" -m "Same Page $tag"
+              git push origin "refs/tags/$tag"
+            fi
+            out="$RUNNER_TEMP/$tag"; mkdir -p "$out"
+            files=$(git ls-tree --name-only "$commit" | grep -E '\.(lua|toc)$|^(CHANGELOG\.md|README\.txt|Textures|Fonts)$')
+            git archive --format=zip --prefix=SamePage/ -o "$out/SamePage.zip" "$commit" $files
+            python3 .github/scripts/notes.py "$tag" > "$out/notes.md"
+            latest=false; [ "$tag" = v1.0.8 ] && latest=true
+            gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" "$out/SamePage.zip" --verify-tag --title "Same Page $tag" --notes-file "$out/notes.md" --latest=$latest
+            sleep 2
+          done <<'LIST'
+          v1.0.0 5b33eec25f91e5ca821b3bfda1c5378434b5c543
+          v1.0.1 d8924cb92a30ec1714e90fbd432e4244f307a641
+          v1.0.2 2e842a0c1637ce1ea7b1983647d69a8853db7cdc
+          v1.0.3 d85f6029c7810bfdf3f10a33e76ad5cd14831493
+          v1.0.4 6a7451e081ec18cdbf85dd220f197241440d7ac8
+          v1.0.5 1e4095d469f7120c420fc3a41f2033a8d984e3be
+          v1.0.6 bccc516d4287b4df30b7dd43272539df7de456f0
+          v1.0.7 312978feaa6dbe05c3b38ebaf541fe798f1d7d7b
+          v1.0.8 4b769d79537eb594d3cf1ddee969f3320cc6ab4c
+          LIST
