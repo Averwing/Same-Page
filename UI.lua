@@ -1,39 +1,19 @@
 -- UI.lua: the window, slash commands and demo mode.
 local _, SP = ...
 local f
-local COLORS = { ok = { 0.4, 1, 0.4 }, wait = { 1, 0.82, 0 }, clash = { 1, 0.45, 0.35 } }
 local QROWS = 6
-
-local function Text(parent, font, x, y, w, str)
-  local t = parent:CreateFontString(nil, "OVERLAY", font)
-  t:SetPoint("TOPLEFT", x, y)
-  t:SetWidth(w)
-  t:SetJustifyH("LEFT")
-  t:SetJustifyV("TOP")
-  t:SetText(str or "")
-  return t
-end
-
-local function Button(parent, x, y, w, label, click)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetSize(w, 22)
-  b:SetPoint("TOPLEFT", x, y)
-  b:SetText(label)
-  b:SetScript("OnClick", click)
-  return b
-end
 
 -- A row of buttons where one is chosen.
 local function Choices(parent, y, widths, options, key)
-  local set, x = {}, 16
+  local set, x = {}, 42
   for i, o in ipairs(options) do
-    local b = Button(parent, x, y, widths[i], o.label, function()
+    local b = SP.Button(parent, x, y, widths[i], 28, o.label, function()
       SP.draft[key] = o.value
       SP.Refresh()
-    end)
+    end, "lite")
     b.value = o.value
     set[i] = b
-    x = x + widths[i] + 3
+    x = x + widths[i] + 4
   end
   set.key = key
   return set
@@ -129,8 +109,8 @@ local function ToggleQuest(q)
 end
 
 local function Build()
-  f = CreateFrame("Frame", "SamePageFrame", UIParent, "BasicFrameTemplateWithInset")
-  f:SetSize(680, 496)
+  f = CreateFrame("Frame", "SamePageFrame", UIParent)
+  f:SetSize(820, 560)
   f:SetPoint("CENTER")
   f:SetFrameStrata("HIGH")
   f:SetClampedToScreen(true)
@@ -141,90 +121,105 @@ local function Build()
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
   f:Hide()
   tinsert(UISpecialFrames, "SamePageFrame") -- Escape closes it
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  title:SetPoint("TOP", 0, -5)
-  title:SetText("Same Page")
+  SP.Put(f, "Book", "BACKGROUND"):SetPoint("TOPLEFT", 0, 0)
+  local title = SP.Text(f, 270, -11, 280, 22, SP.GOLD, "Same Page", true)
+  title:SetJustifyH("CENTER")
+  title:SetShadowColor(0, 0, 0, 1)
+  title:SetShadowOffset(1, -1)
+  SP.Button(f, 782, -8, 30, 30, "X", function() f:Hide() end, "btn", 14)
 
-  -- Left: your answers
-  Text(f, "GameFontNormal", 16, -34, 90, "Dungeon")
-  f.dungeon = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-  f.dungeon:SetSize(218, 20)
-  f.dungeon:SetPoint("TOPLEFT", 90, -30)
+  -- Left page: your answers
+  SP.Text(f, 42, -57, 344, 22, SP.RED, "Your answers", true):SetJustifyH("CENTER")
+  SP.Text(f, 42, -113, 74, 14, SP.INK, "Dungeon")
+  f.dungeon = CreateFrame("EditBox", nil, f)
+  SP.Nine(f.dungeon, "input", 8)
+  f.dungeon:SetSize(268, 28)
+  f.dungeon:SetPoint("TOPLEFT", 118, -106)
+  f.dungeon:SetFontObject(SP.Font(14, SP.INK))
+  f.dungeon:SetTextInsets(9, 9, 0, 0)
   f.dungeon:SetAutoFocus(false)
   f.dungeon:SetMaxLetters(40)
   f.dungeon:SetScript("OnEnterPressed", f.dungeon.ClearFocus)
   f.dungeon:SetScript("OnEscapePressed", f.dungeon.ClearFocus)
 
-  Text(f, "GameFontNormal", 16, -62, 290, "How long do you have?")
-  f.time = Choices(f, -78, { 50, 50, 50, 54, 76 }, {
+  SP.Text(f, 42, -144, 344, 14, SP.INK, "How long do you have?")
+  f.time = Choices(f, -162, { 60, 60, 60, 64, 84 }, {
     { label = "30m", value = 30 }, { label = "60m", value = 60 }, { label = "90m", value = 90 },
     { label = "120m", value = 120 }, { label = "No limit", value = 0 } }, "time")
-  Text(f, "GameFontNormal", 16, -110, 290, "What kind of run?")
-  f.style = Choices(f, -126, { 96, 96, 94 }, {
+  SP.Text(f, 42, -200, 344, 14, SP.INK, "What kind of run?")
+  f.style = Choices(f, -218, { 112, 112, 112 }, {
     { label = "Full clear", value = "full" }, { label = "Quick run", value = "quick" },
     { label = "Either", value = "any" } }, "style")
+  f.first = SP.Check(f, 42, -254, 344, 14, function()
+    SP.draft.first = not SP.draft.first
+    SP.Refresh()
+  end)
+  f.first.text:SetText("It's my first time here")
 
-  f.first = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-  f.first:SetSize(24, 24)
-  f.first:SetPoint("TOPLEFT", 14, -156)
-  f.first:SetScript("OnClick", function(b) SP.draft.first = b:GetChecked() and true or false end)
-  Text(f, "GameFontHighlight", 42, -161, 260, "It's my first time here")
-
-  f.questHead = Text(f, "GameFontNormal", 16, -190, 200, "")
-  f.prev = Button(f, 244, -185, 30, "<", function() f.page = f.page - 1; SP.Refresh() end)
-  f.next = Button(f, 276, -185, 30, ">", function() f.page = f.page + 1; SP.Refresh() end)
+  f.questHead = SP.Text(f, 42, -288, 270, 14, SP.INK, "")
+  f.prev = SP.Button(f, 326, -283, 28, 24, "<", function() f.page = f.page - 1; SP.Refresh() end)
+  f.next = SP.Button(f, 358, -283, 28, 24, ">", function() f.page = f.page + 1; SP.Refresh() end)
   f.page, f.rows = 1, {}
   for i = 1, QROWS do
-    local c = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    c:SetSize(22, 22)
-    c:SetPoint("TOPLEFT", 14, -208 - (i - 1) * 24)
-    c.text = Text(f, "GameFontHighlightSmall", 40, -213 - (i - 1) * 24, 268, "")
-    c.text:SetWordWrap(false)
-    c:SetScript("OnClick", function(b) ToggleQuest(b.quest); SP.Refresh() end)
+    local c = SP.Check(f, 42, -310 - (i - 1) * 22, 344, 12)
+    c:SetScript("OnClick", function() ToggleQuest(c.quest); SP.Refresh() end)
     f.rows[i] = c
   end
-  f.noQuests = Text(f, "GameFontDisable", 18, -214, 280, "Your quest log is empty.")
+  f.noQuests = SP.Text(f, 42, -316, 344, 13, SP.BROWN, "Your quest log is empty.")
 
-  f.send = Button(f, 16, -364, 292, "Send my answers", function()
+  f.send = SP.Button(f, 42, -447, 344, 32, "", function()
     if IsInRaid() then SP.Say("this works in parties of five, not raids."); return end
     f.dungeon:ClearFocus()
     SP.Submit(f.dungeon:GetText())
+  end, "green", 15)
+  f.ask = SP.Button(f, 42, -482, 170, 28, "Ask in chat", function() SP.AskInChat(f.dungeon:GetText()) end)
+  f.ask:SetScript("OnEnter", function(b)
+    GameTooltip:SetOwner(b, "ANCHOR_TOP")
+    GameTooltip:SetText("Ask in chat")
+    GameTooltip:AddLine("For players without the addon. It asks the question in party chat, and their replies show up on the right page.", 1, 1, 1, true)
+    GameTooltip:Show()
   end)
-  f.ask = Button(f, 16, -390, 144, "Ask in chat", function() SP.AskInChat(f.dungeon:GetText()) end)
-  f.new = Button(f, 164, -390, 144, "Start over", function()
+  f.ask:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.new = SP.Button(f, 216, -482, 170, 28, "Start over", function()
     if SP.demo then SP.Reset(); return end
     wipe(SP.draft.quests)
     SP.draft.first = nil
     SP.NewRound(f.dungeon:GetText())
   end)
-  Text(f, "GameFontDisableSmall", 16, -420, 292,
-    "Someone doesn't have the addon? Press Ask in chat. Their party chat replies show up here.")
 
-  -- Right: the group
-  f.verdict = Text(f, "GameFontNormalLarge", 330, -34, 330, "")
+  -- Right page: the party
+  f.verdict = SP.Text(f, 434, -58, 344, 20, SP.RED, "", true)
+  f.verdict:SetJustifyH("CENTER")
+  f.verdict:SetWordWrap(false)
   f.people = {}
   for i = 1, 5 do
-    local y = -66 - (i - 1) * 34
-    f.people[i] = { name = Text(f, "GameFontNormal", 330, y, 330, ""),
-      info = Text(f, "GameFontHighlightSmall", 330, y - 15, 330, "") }
-    f.people[i].name:SetWordWrap(false)
-    f.people[i].info:SetWordWrap(false)
+    local y = -104 - (i - 1) * 35
+    local p = { icon = SP.Put(f, "wait", "ARTWORK", 26) }
+    p.icon:SetPoint("TOPLEFT", 434, y - 2)
+    p.name = SP.Text(f, 468, y, 310, 15, SP.INK)
+    p.info = SP.Text(f, 468, y - 17, 310, 12, SP.BROWN)
+    p.name:SetWordWrap(false)
+    p.info:SetWordWrap(false)
+    f.people[i] = p
   end
-  f.detail = Text(f, "GameFontHighlightSmall", 330, -242, 330, "")
-  f.detail:SetHeight(176)
+  f.detail = SP.Text(f, 434, -284, 344, 12, SP.INK)
   f.detail:SetSpacing(3)
-  f.shareQuests = Button(f, 330, -430, 330, "Share dungeon quests", SP.ShareNextQuest)
-  f.share = Button(f, 330, -456, 330, "Share result in party chat", SP.ShareResult)
+  f.shareQuests = SP.Button(f, 434, -447, 344, 32, "", SP.ShareNextQuest, "green", 14)
+  f.share = SP.Button(f, 434, -482, 344, 28, "Share result in party chat", SP.ShareResult)
+end
+
+local TITLES = { ok = "GREEN", wait = "BROWN", clash = "RED" }
+local function Verdict(text, kind)
+  f.verdict:SetText(text)
+  f.verdict:SetTextColor(unpack(SP[TITLES[kind]]))
 end
 
 function SP.Refresh()
   if not f or not f:IsShown() then return end
   for _, set in ipairs({ f.time, f.style }) do
-    for _, b in ipairs(set) do
-      if SP.draft[set.key] == b.value then b:LockHighlight() else b:UnlockHighlight() end
-    end
+    for _, b in ipairs(set) do b.Look(SP.draft[set.key] == b.value and "lite_on" or "lite") end
   end
-  f.first:SetChecked(SP.draft.first and true or false)
+  f.first.Tick(SP.draft.first)
   if SP.round and SP.round.dungeon ~= "" and not f.dungeon:HasFocus() then
     f.dungeon:SetText(SP.round.dungeon)
   elseif f.dungeon:GetText() == "" and SP.InInstance() and not f.dungeon:HasFocus() then
@@ -234,21 +229,21 @@ function SP.Refresh()
   local quests = SP.MyQuests()
   local pages = math.max(1, math.ceil(#quests / QROWS))
   f.page = math.max(1, math.min(f.page, pages))
-  f.prev:SetEnabled(f.page > 1)
-  f.next:SetEnabled(f.page < pages)
+  f.prev.Enable2(f.page > 1)
+  f.next.Enable2(f.page < pages)
   f.questHead:SetText(("Quests you need (%d/%d)"):format(#SP.draft.quests, SP.MAX_QUESTS))
   f.noQuests:SetShown(#quests == 0)
   for i, row in ipairs(f.rows) do
     local q = quests[(f.page - 1) * QROWS + i]
     row.quest = q
     row:SetShown(q ~= nil)
-    row.text:SetText(q and ((q.dungeon and "|cffffd100[Dungeon]|r " or "") .. q.title) or "")
+    row.text:SetText(q and ((q.dungeon and "|cff8c1208[Dungeon]|r " or "") .. q.title) or "")
     local on = false
     if q then for _, d in ipairs(SP.draft.quests) do on = on or d.id == q.id end end
-    row:SetChecked(on)
+    row.Tick(on)
   end
 
-  f.send:SetEnabled(SP.draft.time ~= nil and SP.draft.style ~= nil)
+  f.send.Enable2(SP.draft.time ~= nil and SP.draft.style ~= nil)
   local mine = SP.round and SP.answers[UnitGUID("player")]
   f.send:SetText(SP.draft.time == nil and "Pick how long you have first"
     or SP.draft.style == nil and "Pick a kind of run first"
@@ -257,41 +252,46 @@ function SP.Refresh()
   local roster = SP.Roster()
   local r = SP.Compare(roster, SP.answers)
   if not SP.round then
-    f.verdict:SetText("Fill in your side to begin")
-    f.verdict:SetTextColor(1, 0.82, 0)
+    Verdict("Fill in your page to begin", "wait")
   else
     local text, kind = SP.Verdict(r)
-    -- a long list of names would run into the rows below
-    if kind == "wait" and #r.waiting > 2 then text = "Waiting for " .. #r.waiting .. " answers" end
-    f.verdict:SetText(text)
-    f.verdict:SetTextColor(unpack(COLORS[kind]))
+    if kind == "wait" then text = ("Waiting for %d answer%s"):format(#r.waiting, #r.waiting == 1 and "" or "s") end
+    Verdict(text, kind)
   end
   for i, row in ipairs(f.people) do
     local p = roster[i]
     local a = p and SP.answers[p.guid]
+    row.icon:SetShown(p ~= nil)
     row.name:SetText(p and p.name or "")
     if not p then row.info:SetText("")
-    elseif not a then row.info:SetText("|cff888888No answer yet|r")
+    elseif not a then
+      SP.Art(row.icon, "wait")
+      row.info:SetText("No answer yet")
     else
+      SP.Art(row.icon, "ok")
       row.info:SetText(table.concat({ SP.TimeText(a.time), SP.StyleText(a.style),
         #a.quests .. (#a.quests == 1 and " quest" or " quests") }, "  -  ")
-        .. (a.first and "  -  |cff66ccffFirst time|r" or "") .. (a.viaChat and "  |cff888888(chat)|r" or ""))
+        .. (a.first and "  -  |cff0d4273First time|r" or "") .. (a.viaChat and "  (chat)" or ""))
     end
   end
   local lines = {}
-  for _, c in ipairs(r.clashes) do lines[#lines + 1] = "|cffff7359" .. c .. "|r" end
-  for _, n in ipairs(r.notes) do lines[#lines + 1] = "|cff66ccff" .. n .. "|r" end
-  if #r.quests > 0 then
-    lines[#lines + 1] = "|cffffd100Quests needed|r"
-    for i = 1, math.min(5, #r.quests) do
-      lines[#lines + 1] = r.quests[i].title .. ": " .. SP.Names(r.quests[i].who)
+  for _, c in ipairs(r.clashes) do lines[#lines + 1] = "|cff8c1208" .. c .. "|r" end
+  for _, n in ipairs(r.notes) do lines[#lines + 1] = "|cff0d4273" .. n .. "|r" end
+  -- List as many quests as the page has room for.
+  local top = #lines
+  for most = math.min(#r.quests, 6), 0, -1 do
+    for i = #lines, top + 1, -1 do lines[i] = nil end
+    if #r.quests > 0 then
+      lines[#lines + 1] = most == 0 and ("|cff14572fQuests needed: %d|r"):format(#r.quests) or "|cff14572fQuests needed|r"
+      for i = 1, most do lines[#lines + 1] = r.quests[i].title .. ": " .. SP.Names(r.quests[i].who) end
+      if most > 0 and #r.quests > most then lines[#lines + 1] = "and " .. (#r.quests - most) .. " more" end
     end
-    if #r.quests > 5 then lines[#lines + 1] = "and " .. (#r.quests - 5) .. " more" end
+    f.detail:SetText(table.concat(lines, "\n"))
+    if (f.detail:GetStringHeight() or 0) <= 158 then break end
   end
-  f.detail:SetText(table.concat(lines, "\n"))
-  f.share:SetEnabled(SP.round ~= nil)
+  f.share.Enable2(SP.round ~= nil)
   local left = #SP.QuestsToShare()
-  f.shareQuests:SetEnabled(left > 0 or next(SP.shared) ~= nil)
+  f.shareQuests.Enable2(left > 0 or next(SP.shared) ~= nil)
   f.shareQuests:SetText(left > 0 and ("Share next dungeon quest (%d left)"):format(left)
     or next(SP.shared) and "Share dungeon quests again" or "No dungeon quests to share")
 end
@@ -310,6 +310,11 @@ function SP.Popup(note)
   if not SamePageDB.popup then SP.Say(note or "your group started a check. Type /samepage to answer."); return end
   if InCombatLockdown() then SP.popupPending = true; return end
   SP.Show()
+end
+
+function SP.TogglePopup()
+  SamePageDB.popup = not SamePageDB.popup
+  SP.Say("opening by itself is now " .. (SamePageDB.popup and "on." or "off."))
 end
 
 function SP.Demo()
@@ -335,8 +340,8 @@ SlashCmdList.SAMEPAGE = function(msg)
   if msg == "demo" then SP.Demo()
   elseif msg == "quests" then SP.ShareNextQuest()
   elseif msg == "popup" then
-    SamePageDB.popup = not SamePageDB.popup
-    SP.Say("opening by itself is now " .. (SamePageDB.popup and "on." or "off."))
-  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage demo shows an example. /samepage popup turns auto-open on or off.")
+    SP.TogglePopup()
+  elseif msg == "minimap" then SP.ToggleMinimap()
+  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage demo shows an example. /samepage popup turns auto-open on or off. /samepage minimap hides or shows the minimap button.")
   else SamePage_Toggle() end
 end
