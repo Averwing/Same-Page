@@ -1,5 +1,17 @@
 # Same Page - Changelog
 
+## v1.0.8
+
+**Release name:** Same Page v1.0.8
+
+### Changed
+
+- The treasure map minimap button now sits in a round gold frame, so it matches your other minimap buttons.
+
+### Please note
+
+- This version has a new picture file. Close WoW completely and start it again after updating. A /reload is not enough.
+
 ## v1.0.7
 
 **Release name:** Same Page v1.0.7
