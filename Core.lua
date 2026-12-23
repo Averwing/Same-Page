@@ -1,0 +1,145 @@
+-- Core.lua: answers, clash checks and chat parsing. No frames, no networking.
+local _, SP = ...
+
+SP.MAX_QUESTS = 5
+SP.TIMES = { 30, 60, 90, 120, 0 } -- minutes; 0 = no limit
+SP.ASK_TAG = "Same Page:"
+SP.round = nil    -- { id, dungeon, asked }
+SP.answers = {}   -- [guid] = { time, style, first, quests = { {id,title} }, at, viaChat }
+SP.draft = { quests = {} }
+
+function SP.Clean(s, max)
+  s = tostring(s or ""):gsub("[%c|]", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+  if #s > max then
+    s = s:sub(1, max)
+    -- do not leave half of a multi-byte character at the end
+    s = s:gsub("[\194-\244][\128-\191]*$", "")
+  end
+  return s
+end
+
+function SP.TimeText(t)
+  if not t then return "?" end
+  if t == 0 then return "No limit" end
+  return t .. " min"
+end
+
+function SP.StyleText(s)
+  return s == "full" and "Full clear" or s == "quick" and "Quick run" or s == "any" and "Either" or "?"
+end
+
+function SP.Names(list)
+  if #list <= 1 then return list[1] or "" end
+  return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
+end
+
+-- roster: array of { guid, name }. Returns { clashes, notes, waiting, quests, done }
+function SP.Compare(roster, answers)
+  local r = { clashes = {}, notes = {}, waiting = {}, quests = {} }
+  local full, quick, first, questers = {}, {}, {}, {}
+  local limited, minTime, longest = {}, nil, nil
+  local byTitle = {}
+  for _, p in ipairs(roster) do
+    local a = answers[p.guid]
+    if not a then
+      r.waiting[#r.waiting + 1] = p.name
+    else
+      if a.style == "full" then full[#full + 1] = p.name end
+      if a.style == "quick" then quick[#quick + 1] = p.name end
+      if a.first then first[#first + 1] = p.name end
+      if a.time then
+        local eff = a.time == 0 and math.huge or a.time
+        if not minTime or eff < minTime then minTime = eff end
+        if not longest or eff > longest then longest = eff end
+        limited[#limited + 1] = { name = p.name, t = eff }
+      end
+      if #a.quests > 0 then questers[#questers + 1] = p.name end
+      for _, q in ipairs(a.quests) do
+        local key = q.title:lower()
+        if not byTitle[key] then
+          byTitle[key] = { title = q.title, who = {} }
+          r.quests[#r.quests + 1] = byTitle[key]
+        end
+        table.insert(byTitle[key].who, p.name)
+      end
+    end
+  end
+  table.sort(r.quests, function(a, b)
+    if #a.who ~= #b.who then return #a.who > #b.who end
+    return a.title < b.title
+  end)
+
+  local short = {}
+  if minTime and minTime < math.huge then
+    for _, l in ipairs(limited) do
+      if l.t == minTime then short[#short + 1] = l.name end
+    end
+    if longest - minTime >= 30 then
+      r.clashes[#r.clashes + 1] = ("Time: %s only %s %d min. Others have longer.")
+        :format(SP.Names(short), #short == 1 and "has" or "have", minTime)
+    end
+    if minTime <= 30 and #full > 0 then
+      r.clashes[#r.clashes + 1] = ("%d min may not fit the full clear %s wanted."):format(minTime, SP.Names(full))
+    end
+  end
+  if #full > 0 and #quick > 0 then
+    r.clashes[#r.clashes + 1] = ("Pace: %s want%s a full clear, %s want%s a quick run.")
+      :format(SP.Names(full), #full == 1 and "s" or "", SP.Names(quick), #quick == 1 and "s" or "")
+  end
+  if #quick > 0 and #questers > 0 then
+    r.notes[#r.notes + 1] = ("Check the quick route still covers quests for %s."):format(SP.Names(questers))
+  end
+  if #first > 0 then
+    r.notes[#r.notes + 1] = ("First time here: %s. Explain bosses as you go."):format(SP.Names(first))
+  end
+  r.minTime = minTime
+  r.done = #r.waiting == 0
+  return r
+end
+
+function SP.Verdict(r)
+  if #r.clashes > 0 then
+    return ("%d thing%s to settle first"):format(#r.clashes, #r.clashes == 1 and "" or "s"), "clash"
+  elseif not r.done then
+    return "Waiting for " .. SP.Names(r.waiting), "wait"
+  end
+  return "You're all on the same page!", "ok"
+end
+
+-- Reads replies such as "45 full", "1h quick new", "no limit, either, need The Defias Brotherhood".
+-- Every word must be recognised, so ordinary chat is ignored.
+local WORDS = {
+  full = "full", clear = "skip", quick = "quick", fast = "quick", run = "skip",
+  any = "any", either = "any", new = "first", first = "first", time = "skip",
+  min = "skip", mins = "skip", minutes = "skip", m = "skip",
+  no = "no", limit = "limit",
+}
+function SP.ParseChat(text)
+  local head, need = text, nil
+  local s, e = text:lower():find("%f[%a]need%f[%A]")
+  if s then head, need = text:sub(1, s - 1), SP.Clean(text:sub(e + 1), 60) end
+  local a, sawNo = { quests = {} }, false
+  for w in head:lower():gmatch("[^%s,;%.!%+/]+") do
+    local n = w:match("^(%d+)m?$") or w:match("^(%d+)mins?$")
+    local h = w:match("^(%d+)h$") or w:match("^(%d+)hrs?$")
+    local k = WORDS[w]
+    if h then a.time = tonumber(h) * 60
+    elseif n then a.time = tonumber(n)
+    elseif w == "h" or w == "hr" or w == "hour" or w == "hours" then
+      if not a.time or a.time > 12 then return nil end
+      a.time = a.time * 60
+    elseif k == "full" or k == "quick" or k == "any" then a.style = k
+    elseif k == "first" then a.first = true
+    elseif k == "no" then sawNo = true
+    elseif k == "limit" then
+      if not sawNo then return nil end
+      a.time = 0
+    elseif k ~= "skip" then return nil end
+  end
+  if a.time and a.time ~= 0 and (a.time < 5 or a.time > 720) then return nil end
+  if need and need ~= "" then a.quests[1] = { id = 0, title = need } end
+  if not a.time and not a.style and not a.first and #a.quests == 0 then return nil end
+  -- "need heals" on its own is normal party talk, not a reply
+  if not a.time and not a.style and not a.first then return nil end
+  return a
+end
