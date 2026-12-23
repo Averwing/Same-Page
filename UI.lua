@@ -116,6 +116,12 @@ function SP.QuestsToShare()
   return out
 end
 
+local function SharedCount()
+  local n = 0
+  for _ in pairs(SP.shared) do n = n + 1 end
+  return n
+end
+
 -- The game allows one shared quest per click or typed command, so each press offers the next one.
 function SP.ShareNextQuest()
   if not IsInGroup() then SP.Say("join a party or raid to share quests."); return end
@@ -130,7 +136,10 @@ function SP.ShareNextQuest()
   if not index then return end
   SP.shared[q.id] = true
   QuestLogPushQuest(index)
-  SP.Say(("shared %s. %s"):format(q.title, #list > 1 and (#list - 1) .. " left, press again for the next one." or "That was the last one."))
+  local n = SharedCount()
+  local total = n + #list - 1
+  SP.Say(("shared quest %d of %d: %s. %s"):format(n, total, q.title, n < total
+    and "Once it's accepted, click again for the next one." or "That was the last one."))
   SP.Refresh()
 end
 
@@ -265,6 +274,7 @@ local function Build()
   f.share = SP.Button(f, 340, -504, 436, 28, "", SP.ShareResult)
 end
 
+local function Short(s) return #s > 32 and SP.Clean(s, 30) .. "..." or s end
 local function QuestCount(n) return (n == 0 and "no" or n) .. (n == 1 and " quest" or " quests") end
 
 local TITLES = { ok = "GREEN", wait = "FADED", clash = "RED" }
@@ -298,7 +308,8 @@ function SP.Refresh()
     local q = quests[(f.page - 1) * QROWS + i]
     row.quest = q
     row:SetShown(q ~= nil)
-    row.text:SetText(q and ((q.dungeon and "|cff8f1a0a[" .. q.dungeon .. "]|r " or "") .. q.title) or "")
+    row.text:SetText(q and ((q.dungeon and "|cff8f1a0a[" .. q.dungeon .. "]|r " or "")
+      .. (SP.shared[q.id] and "|cff215221(shared)|r " or "") .. q.title) or "")
     local on = false
     if q then for _, d in ipairs(SP.draft.quests) do on = on or d.id == q.id end end
     row.Tick(on)
@@ -373,10 +384,12 @@ function SP.Refresh()
   f.share:SetText(not IsInGroup() and not SP.demo and "Join a group to share the result"
     or some and "Share result in " .. SP.ChatName() or "No answers to share yet")
   f.share.Enable2(some and (IsInGroup() or SP.demo ~= nil))
-  local left = #SP.QuestsToShare()
+  local toShare, n = SP.QuestsToShare(), SharedCount()
+  local left = #toShare
   f.shareQuests.Enable2(left > 0 or next(SP.shared) ~= nil)
-  f.shareQuests:SetText(not IsInGroup() and "Join a group to share quests" or left > 0 and ("Share next %s quest (%d left)"):format(place, left)
-    or ((next(SP.shared) and "Share %s quests again" or "No %s quests to share"):format(place)))
+  f.shareQuests:SetText(not IsInGroup() and "Join a group to share quests" or left > 0
+    and ("Share quest %d of %d: %s"):format(n + 1, n + left, Short(toShare[1].title))
+    or n > 0 and ("All %d shared. Click to go again"):format(n) or ("No %s quests to share"):format(place))
 end
 
 function SP.Show()

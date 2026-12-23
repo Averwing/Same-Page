@@ -1,5 +1,18 @@
 # Same Page - Changelog
 
+## v1.1.1
+
+**Release name:** Same Page v1.1.1
+
+### Changed
+
+- Quest sharing now counts for you. The button names the next quest and how many there are, such as "Share quest 2 of 10: Crystalline Elements", and tells you when they're all shared.
+- Quests you've already shared are marked (shared) in your quest list.
+
+### Good to know
+
+- Each click shares one quest. Wait until your group has accepted it, then click for the next one.
+
 ## v1.1.0
 
 **Release name:** Same Page v1.1.0
