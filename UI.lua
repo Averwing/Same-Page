@@ -66,12 +66,39 @@ local function EveryoneHas(id)
   return others
 end
 
+-- Your quests for this dungeon or raid, and any others you ticked.
+local function RunQuests()
+  local ticked = {}
+  for _, q in ipairs(SP.draft.quests) do ticked[q.id] = true end
+  return SP.ForDungeon(SP.MyQuests(), SP.DungeonName(), SamePageDB.zone, ticked)
+end
+
+-- [guid] = which of those quests each player has too. The game can't list a player's quests,
+-- but it answers "is this player on this quest?" even when they don't have the add-on.
+function SP.SeenQuests()
+  local out = {}
+  if SP.demo or not IsInGroup() or not C_QuestLog.IsUnitOnQuest then return out end
+  local mine = RunQuests()
+  if #mine == 0 then return out end
+  for _, p in ipairs(SP.Roster()) do
+    local a = SP.answers[p.guid]
+    if p.unit and (not a or a.viaChat) then
+      local list = {}
+      for _, q in ipairs(mine) do
+        local on = C_QuestLog.IsUnitOnQuest(p.unit, q.id)
+        if not (issecretvalue and issecretvalue(on)) and on then list[#list + 1] = { id = q.id, title = q.title } end
+      end
+      out[p.guid] = list
+    end
+  end
+  return out
+end
+
 -- Quests for this dungeon that can still be offered to someone in the group.
 function SP.QuestsToShare()
-  local out, ticked, name = {}, {}, SP.DungeonName()
-  if SP.demo or not IsInGroup() or name == "" then return out end
-  for _, q in ipairs(SP.draft.quests) do ticked[q.id] = true end
-  for _, q in ipairs(SP.ForDungeon(SP.MyQuests(), name, SamePageDB.zone, ticked)) do
+  local out = {}
+  if SP.demo or not IsInGroup() or SP.DungeonName() == "" then return out end
+  for _, q in ipairs(RunQuests()) do
     if not SP.shared[q.id] and C_QuestLog.IsPushableQuest(q.id) and not EveryoneHas(q.id) then
       out[#out + 1] = q
     end
@@ -229,6 +256,8 @@ local function Build()
   f.share = SP.Button(f, 340, -504, 436, 28, "", SP.ShareResult)
 end
 
+local function QuestCount(n) return (n == 0 and "no" or n) .. (n == 1 and " quest" or " quests") end
+
 local TITLES = { ok = "GREEN", wait = "FADED", clash = "RED" }
 local function Verdict(text, kind)
   f.verdict:SetText(text)
@@ -273,7 +302,8 @@ function SP.Refresh()
     or mine and "Update my line" or "Add to the page")
 
   local roster = SP.Roster()
-  local r = SP.Compare(roster, SP.answers)
+  local seen = SP.SeenQuests()
+  local r = SP.Compare(roster, SP.answers, seen)
   if not SP.round then
     Verdict("Fill in your note to begin", "wait")
   else
@@ -302,11 +332,14 @@ function SP.Refresh()
     if not p then row.info:SetText("")
     elseif not a then
       SP.Art(row.icon, "dots")
-      row.info:SetText("|cff614221hasn't written anything yet|r")
+      local n = #SP.QuestsOf(nil, seen[p.guid])
+      row.info:SetText("|cff614221hasn't written anything yet" .. (n > 0 and "  -  " .. QuestCount(n) or "") .. "|r")
     else
       SP.Art(row.icon, "yes")
-      row.info:SetText(table.concat({ SP.TimeText(a.time), SP.StyleText(a.style),
-        (#a.quests == 0 and "no" or #a.quests) .. (#a.quests == 1 and " quest" or " quests") }, "  -  ")
+      local n = #SP.QuestsOf(a, seen[p.guid])
+      row.info:SetText(SP.TimeText(a.time) .. "  -  " .. SP.StyleText(a.style)
+        -- no quests found for someone who answered in chat only means we don't know
+        .. ((n > 0 or not a.viaChat) and "  -  " .. QuestCount(n) or "")
         .. (a.first and "  -  |cff14335cFirst time|r" or "") .. (a.viaChat and "  (chat)" or ""))
     end
   end

@@ -39,7 +39,7 @@ function SP.Roster() -- you come first
     local g, n = UnitGUID(u), UnitName(u)
     -- The game can hide who is who for a moment, so use the last list we could read.
     if Secret(g) or Secret(n) then return lastRoster or out end
-    if g and g ~= me then out[#out + 1] = { guid = g, name = n or "?" } end
+    if g and g ~= me then out[#out + 1] = { guid = g, name = n or "?", unit = u } end
   end
   lastRoster = out
   return out
@@ -227,7 +227,7 @@ function SP.AskInChat(dungeon)
 end
 
 function SP.SummaryLines()
-  local r = SP.Compare(SP.Roster(), SP.answers)
+  local r = SP.Compare(SP.Roster(), SP.answers, SP.SeenQuests())
   local lines = { "Same Page add-on result: " .. SP.Verdict(r) }
   for _, c in ipairs(r.clashes) do lines[#lines + 1] = "- " .. c end
   for _, n in ipairs(r.notes) do lines[#lines + 1] = "- " .. n end
@@ -318,7 +318,8 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
   "CHAT_MSG_ADDON", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
   "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "PLAYER_REGEN_ENABLED",
-  "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "PLAYER_LOGOUT" }) do
+  "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED",
+  "PLAYER_LOGOUT" }) do
   ev:RegisterEvent(e)
 end
 ev:SetScript("OnEvent", function(_, e, ...)
@@ -350,7 +351,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
     SamePageDB.run.at = GetServerTime()
   elseif e == "ZONE_CHANGED_NEW_AREA" then
     SP.NoteZone()
-  elseif e == "QUEST_LOG_UPDATE" then -- fires in bursts
+  elseif e == "QUEST_LOG_UPDATE" or e == "UNIT_QUEST_LOG_CHANGED" then -- fires in bursts
     if not questTimer then
       questTimer = true
       C_Timer.After(0.5, function() questTimer = false; SP.Refresh() end)

@@ -8,16 +8,19 @@
 
 - Works in raids. Same Page now works in raid groups of up to 40, including pick-up raids. It asks, reads replies and shares results in raid chat, and opens by itself the first time your raid goes in.
 - Raid list on the map. Players are shown five at a time, with the ones who have answered first. Use the arrows or your mouse wheel to see the rest.
+- Fills in quests for players without the add-on. If they have a dungeon or raid quest that you have too, it now shows on the map by itself.
 - Raid quests are marked [Raid] and can be shared like dungeon quests.
 - Raid demo. Type /samepage demo raid while not in a group to see it with a made-up raid.
 
 ### Changed
 
 - Chat messages now start with "Same Page add-on", so people know the question comes from an add-on.
+- Someone who answers in chat no longer shows "no quests" when they just didn't mention any.
 - Long lists of names are shortened, such as "Aria, Bren, Cora and 12 more".
 
 ### Good to know
 
+- The game doesn't let an add-on see another player's whole quest log, so quests that only they have still need to be typed in chat, such as "45 full need Blackmaw Magic".
 - Everyone using the add-on in your group should update. Older versions don't work in raids and won't pick up chat replies to the new message.
 
 ## v1.0.8

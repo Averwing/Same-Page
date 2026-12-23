@@ -36,14 +36,41 @@ function SP.Names(list)
   return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
 end
 
--- roster: array of { guid, name }. Returns { clashes, notes, waiting, quests, done }
-function SP.Compare(roster, answers)
+-- The quests to show for a player. a: their answer or nil. seen: quests of yours the game says they have.
+-- Players with the add-on tick their own, so only the others are filled in.
+function SP.QuestsOf(a, seen)
+  if a and not a.viaChat then return a.quests end
+  local out, have = {}, {}
+  for _, q in ipairs(seen or {}) do
+    out[#out + 1] = q
+    have[#have + 1] = q.title:lower()
+  end
+  for _, q in ipairs(a and a.quests or {}) do -- typed in chat, maybe shortened
+    local t, known = q.title:lower(), false
+    for _, h in ipairs(have) do known = known or h:find(t, 1, true) ~= nil end
+    if not known then out[#out + 1] = q end
+  end
+  return out
+end
+
+-- roster: array of { guid, name }. seen: [guid] = quests, from SP.SeenQuests. Returns { clashes, notes, waiting, quests, done }
+function SP.Compare(roster, answers, seen)
   local r = { clashes = {}, notes = {}, waiting = {}, quests = {} }
   local full, quick, first, questers = {}, {}, {}, {}
   local limited, minTime, longest = {}, nil, nil
   local byTitle = {}
   for _, p in ipairs(roster) do
     local a = answers[p.guid]
+    local quests = SP.QuestsOf(a, seen and seen[p.guid])
+    if #quests > 0 then questers[#questers + 1] = p.name end
+    for _, q in ipairs(quests) do
+      local key = q.title:lower()
+      if not byTitle[key] then
+        byTitle[key] = { title = q.title, who = {} }
+        r.quests[#r.quests + 1] = byTitle[key]
+      end
+      table.insert(byTitle[key].who, p.name)
+    end
     if not a then
       r.waiting[#r.waiting + 1] = p.name
     else
@@ -55,15 +82,6 @@ function SP.Compare(roster, answers)
         if not minTime or eff < minTime then minTime = eff end
         if not longest or eff > longest then longest = eff end
         limited[#limited + 1] = { name = p.name, t = eff }
-      end
-      if #a.quests > 0 then questers[#questers + 1] = p.name end
-      for _, q in ipairs(a.quests) do
-        local key = q.title:lower()
-        if not byTitle[key] then
-          byTitle[key] = { title = q.title, who = {} }
-          r.quests[#r.quests + 1] = byTitle[key]
-        end
-        table.insert(byTitle[key].who, p.name)
       end
     end
   end
