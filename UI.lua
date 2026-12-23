@@ -3,17 +3,17 @@ local _, SP = ...
 local f
 local QROWS = 6
 
--- A row of buttons where one is chosen.
+-- A row of words where one is chosen.
 local function Choices(parent, y, widths, options, key)
-  local set, x = {}, 42
+  local set, x = {}, 28
   for i, o in ipairs(options) do
-    local b = SP.Button(parent, x, y, widths[i], 28, o.label, function()
+    local b = SP.Option(parent, x, y, widths[i], o.label, function()
       SP.draft[key] = o.value
       SP.Refresh()
-    end, "lite")
+    end)
     b.value = o.value
     set[i] = b
-    x = x + widths[i] + 4
+    x = x + widths[i] + 2
   end
   set.key = key
   return set
@@ -108,116 +108,134 @@ local function ToggleQuest(q)
   table.insert(SP.draft.quests, { id = q.id, title = q.title })
 end
 
+-- Grab either sheet of paper to move the window. The gaps around them let clicks through.
+local function Handle(x, y, w, h)
+  local s = CreateFrame("Frame", nil, f)
+  s:SetFrameLevel(f:GetFrameLevel())
+  s:SetPoint("TOPLEFT", x, y)
+  s:SetSize(w, h)
+  s:EnableMouse(true)
+  s:RegisterForDrag("LeftButton")
+  s:SetScript("OnDragStart", function() f:StartMoving() end)
+  s:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+end
+
 local function Build()
   f = CreateFrame("Frame", "SamePageFrame", UIParent)
-  f:SetSize(820, 560)
+  f:SetSize(800, 560)
   f:SetPoint("CENTER")
   f:SetFrameStrata("HIGH")
+  f:SetFrameLevel(10)
   f:SetClampedToScreen(true)
   f:SetMovable(true)
-  f:EnableMouse(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
   f:Hide()
   tinsert(UISpecialFrames, "SamePageFrame") -- Escape closes it
-  SP.Put(f, "Book", "BACKGROUND"):SetPoint("TOPLEFT", 0, 0)
-  local title = SP.Text(f, 270, -11, 280, 22, SP.GOLD, "Same Page", true)
-  title:SetJustifyH("CENTER")
-  title:SetShadowColor(0, 0, 0, 1)
-  title:SetShadowOffset(1, -1)
-  SP.Button(f, 782, -8, 30, 30, "X", function() f:Hide() end, "btn", 14)
+  SP.Put(f, "pages", "BACKGROUND"):SetPoint("TOPLEFT", 0, 0)
+  Handle(12, -48, 306, 436)
+  Handle(318, -10, 472, 538)
 
-  -- Left page: your answers
-  SP.Text(f, 42, -57, 344, 22, SP.RED, "Your answers", true):SetJustifyH("CENTER")
-  SP.Text(f, 42, -113, 74, 14, SP.INK, "Dungeon")
-  f.dungeon = CreateFrame("EditBox", nil, f)
-  SP.Nine(f.dungeon, "input", 8)
-  f.dungeon:SetSize(268, 28)
-  f.dungeon:SetPoint("TOPLEFT", 118, -106)
-  f.dungeon:SetFontObject(SP.Font(14, SP.INK))
-  f.dungeon:SetTextInsets(9, 9, 0, 0)
-  f.dungeon:SetAutoFocus(false)
-  f.dungeon:SetMaxLetters(40)
-  f.dungeon:SetScript("OnEnterPressed", f.dungeon.ClearFocus)
-  f.dungeon:SetScript("OnEscapePressed", f.dungeon.ClearFocus)
-
-  SP.Text(f, 42, -144, 344, 14, SP.INK, "How long do you have?")
-  f.time = Choices(f, -162, { 60, 60, 60, 64, 84 }, {
+  -- The note clipped on the left: your answers
+  SP.Text(f, 34, -58, 200, 22, SP.RED, "My note", true)
+  SP.Text(f, 28, -98, 290, 16, SP.INK, "How long do you have?")
+  f.time = Choices(f, -118, { 48, 48, 48, 54, 76 }, {
     { label = "30m", value = 30 }, { label = "60m", value = 60 }, { label = "90m", value = 90 },
     { label = "120m", value = 120 }, { label = "No limit", value = 0 } }, "time")
-  SP.Text(f, 42, -200, 344, 14, SP.INK, "What kind of run?")
-  f.style = Choices(f, -218, { 112, 112, 112 }, {
+  SP.Text(f, 28, -152, 290, 16, SP.INK, "What kind of run?")
+  f.style = Choices(f, -172, { 96, 96, 84 }, {
     { label = "Full clear", value = "full" }, { label = "Quick run", value = "quick" },
     { label = "Either", value = "any" } }, "style")
-  f.first = SP.Check(f, 42, -254, 344, 14, function()
+  f.first = SP.Check(f, 28, -207, 286, 16, function()
     SP.draft.first = not SP.draft.first
     SP.Refresh()
   end)
   f.first.text:SetText("It's my first time here")
 
-  f.questHead = SP.Text(f, 42, -288, 270, 14, SP.INK, "")
-  f.prev = SP.Button(f, 326, -283, 28, 24, "<", function() f.page = f.page - 1; SP.Refresh() end)
-  f.next = SP.Button(f, 358, -283, 28, 24, ">", function() f.page = f.page + 1; SP.Refresh() end)
+  f.questHead = SP.Text(f, 28, -240, 220, 16, SP.INK, "")
+  f.prev = SP.Button(f, 254, -236, 28, 24, "<", function() f.page = f.page - 1; SP.Refresh() end)
+  f.next = SP.Button(f, 286, -236, 28, 24, ">", function() f.page = f.page + 1; SP.Refresh() end)
   f.page, f.rows = 1, {}
   for i = 1, QROWS do
-    local c = SP.Check(f, 42, -310 - (i - 1) * 22, 344, 12)
+    local c = SP.Check(f, 28, -264 - (i - 1) * 21, 286, 14)
     c:SetScript("OnClick", function() ToggleQuest(c.quest); SP.Refresh() end)
     f.rows[i] = c
   end
-  f.noQuests = SP.Text(f, 42, -316, 344, 13, SP.BROWN, "Your quest log is empty.")
+  f.noQuests = SP.Text(f, 28, -270, 286, 15, SP.PENCIL, "Your quest log is empty.")
 
-  f.send = SP.Button(f, 42, -447, 344, 32, "", function()
+  f.send = SP.Button(f, 26, -398, 290, 36, "", function()
     if IsInRaid() then SP.Say("this works in parties of five, not raids."); return end
     f.dungeon:ClearFocus()
     SP.Submit(f.dungeon:GetText())
-  end, "green", 15)
-  f.ask = SP.Button(f, 42, -482, 170, 28, "Ask in chat", function() SP.AskInChat(f.dungeon:GetText()) end)
+  end, "ink", 18)
+  f.ask = SP.Button(f, 26, -438, 143, 30, "Ask in chat", function() SP.AskInChat(f.dungeon:GetText()) end)
   f.ask:SetScript("OnEnter", function(b)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText("Ask in chat")
-    GameTooltip:AddLine("For players without the addon. It asks the question in party chat, and their replies show up on the right page.", 1, 1, 1, true)
+    GameTooltip:AddLine("For players without the addon. It asks the question in party chat, and their replies are written on the page.", 1, 1, 1, true)
     GameTooltip:Show()
   end)
   f.ask:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  f.new = SP.Button(f, 216, -482, 170, 28, "Start over", function()
+  f.new = SP.Button(f, 173, -438, 143, 30, "Start over", function()
     if SP.demo then SP.Reset(); return end
     wipe(SP.draft.quests)
     SP.draft.first = nil
     SP.NewRound(f.dungeon:GetText())
   end)
 
-  -- Right page: the party
-  f.verdict = SP.Text(f, 434, -58, 344, 20, SP.RED, "", true)
-  f.verdict:SetJustifyH("CENTER")
-  f.verdict:SetWordWrap(false)
+  -- The page everyone shares
+  SP.Text(f, 380, -22, 200, 34, SP.BLUE, "Same Page", true)
+  local close = CreateFrame("Button", nil, f)
+  close:SetSize(26, 26)
+  close:SetPoint("TOPLEFT", 756, -18)
+  SP.Put(close, "x", "ARTWORK", 20):SetPoint("CENTER", 0, 0)
+  local hl = SP.Put(close, "x", "HIGHLIGHT", 24)
+  hl:SetPoint("CENTER", 0, 0)
+  close:SetScript("OnClick", function() f:Hide() end)
+  f.stamp = SP.Put(f, "st_ok", "OVERLAY")
+  f.stamp:SetPoint("TOPLEFT", 578, -14)
+
+  SP.Text(f, 380, -73, 72, 17, SP.INK, "Dungeon:")
+  f.dungeon = CreateFrame("EditBox", nil, f)
+  f.dungeon:SetSize(308, 24)
+  f.dungeon:SetPoint("TOPLEFT", 452, -69)
+  f.dungeon:SetFontObject(SP.Font(18, SP.BLUE))
+  f.dungeon:SetTextInsets(4, 4, 0, 0)
+  f.dungeon:SetAutoFocus(false)
+  f.dungeon:SetMaxLetters(40)
+  f.dungeon:SetScript("OnEnterPressed", f.dungeon.ClearFocus)
+  f.dungeon:SetScript("OnEscapePressed", f.dungeon.ClearFocus)
+
+  -- Two ruled lines for each player
   f.people = {}
   for i = 1, 5 do
-    local y = -104 - (i - 1) * 35
-    local p = { icon = SP.Put(f, "wait", "ARTWORK", 26) }
-    p.icon:SetPoint("TOPLEFT", 434, y - 2)
-    p.name = SP.Text(f, 468, y, 310, 15, SP.INK)
-    p.info = SP.Text(f, 468, y - 17, 310, 12, SP.BROWN)
+    local y = -105 - (i - 1) * 36
+    local p = { icon = SP.Put(f, "dots", "ARTWORK", 24) }
+    p.icon:SetPoint("TOPLEFT", 344, y - 4)
+    p.name = SP.Text(f, 380, y + 1, 396, 17, SP.INKS[i])
+    p.info = SP.Text(f, 380, y - 19, 396, 15, SP.INK)
     p.name:SetWordWrap(false)
     p.info:SetWordWrap(false)
     f.people[i] = p
   end
-  f.detail = SP.Text(f, 434, -284, 344, 12, SP.INK)
-  f.detail:SetSpacing(3)
-  f.shareQuests = SP.Button(f, 434, -447, 344, 32, "", SP.ShareNextQuest, "green", 14)
-  f.share = SP.Button(f, 434, -482, 344, 28, "Share result in party chat", SP.ShareResult)
+  f.verdict = SP.Text(f, 380, -284, 396, 20, SP.PENCIL, "", true)
+  f.verdict:SetWordWrap(false)
+  f.detail = SP.Text(f, 380, -308, 396, 14, SP.INK)
+  f.detail:SetSpacing(4)
+  f.shareQuests = SP.Button(f, 340, -470, 436, 32, "", SP.ShareNextQuest, "ink", 17)
+  f.share = SP.Button(f, 340, -504, 436, 28, "Share result in party chat", SP.ShareResult)
 end
 
-local TITLES = { ok = "GREEN", wait = "BROWN", clash = "RED" }
+local TITLES = { ok = "GREEN", wait = "PENCIL", clash = "RED" }
 local function Verdict(text, kind)
   f.verdict:SetText(text)
   f.verdict:SetTextColor(unpack(SP[TITLES[kind]]))
+  f.stamp:SetShown(kind ~= "wait")
+  if kind ~= "wait" then SP.Art(f.stamp, "st_" .. kind) end
 end
 
 function SP.Refresh()
   if not f or not f:IsShown() then return end
   for _, set in ipairs({ f.time, f.style }) do
-    for _, b in ipairs(set) do b.Look(SP.draft[set.key] == b.value and "lite_on" or "lite") end
+    for _, b in ipairs(set) do b.Circle(SP.draft[set.key] == b.value) end
   end
   f.first.Tick(SP.draft.first)
   if SP.round and SP.round.dungeon ~= "" and not f.dungeon:HasFocus() then
@@ -229,15 +247,15 @@ function SP.Refresh()
   local quests = SP.MyQuests()
   local pages = math.max(1, math.ceil(#quests / QROWS))
   f.page = math.max(1, math.min(f.page, pages))
-  f.prev.Enable2(f.page > 1)
-  f.next.Enable2(f.page < pages)
+  f.prev:SetShown(f.page > 1)
+  f.next:SetShown(f.page < pages)
   f.questHead:SetText(("Quests you need (%d/%d)"):format(#SP.draft.quests, SP.MAX_QUESTS))
   f.noQuests:SetShown(#quests == 0)
   for i, row in ipairs(f.rows) do
     local q = quests[(f.page - 1) * QROWS + i]
     row.quest = q
     row:SetShown(q ~= nil)
-    row.text:SetText(q and ((q.dungeon and "|cff8c1208[Dungeon]|r " or "") .. q.title) or "")
+    row.text:SetText(q and ((q.dungeon and "|cffa32117[Dungeon]|r " or "") .. q.title) or "")
     local on = false
     if q then for _, d in ipairs(SP.draft.quests) do on = on or d.id == q.id end end
     row.Tick(on)
@@ -247,12 +265,12 @@ function SP.Refresh()
   local mine = SP.round and SP.answers[UnitGUID("player")]
   f.send:SetText(SP.draft.time == nil and "Pick how long you have first"
     or SP.draft.style == nil and "Pick a kind of run first"
-    or mine and "Update my answers" or "Send my answers")
+    or mine and "Update my line" or "Add to the page")
 
   local roster = SP.Roster()
   local r = SP.Compare(roster, SP.answers)
   if not SP.round then
-    Verdict("Fill in your page to begin", "wait")
+    Verdict("Fill in your note to begin", "wait")
   else
     local text, kind = SP.Verdict(r)
     if kind == "wait" then text = ("Waiting for %d answer%s"):format(#r.waiting, #r.waiting == 1 and "" or "s") end
@@ -265,29 +283,29 @@ function SP.Refresh()
     row.name:SetText(p and p.name or "")
     if not p then row.info:SetText("")
     elseif not a then
-      SP.Art(row.icon, "wait")
-      row.info:SetText("No answer yet")
+      SP.Art(row.icon, "dots")
+      row.info:SetText("|cff7a7264hasn't written anything yet|r")
     else
-      SP.Art(row.icon, "ok")
+      SP.Art(row.icon, "yes")
       row.info:SetText(table.concat({ SP.TimeText(a.time), SP.StyleText(a.style),
         #a.quests .. (#a.quests == 1 and " quest" or " quests") }, "  -  ")
-        .. (a.first and "  -  |cff0d4273First time|r" or "") .. (a.viaChat and "  (chat)" or ""))
+        .. (a.first and "  -  |cff1f3f78First time|r" or "") .. (a.viaChat and "  (chat)" or ""))
     end
   end
   local lines = {}
-  for _, c in ipairs(r.clashes) do lines[#lines + 1] = "|cff8c1208" .. c .. "|r" end
-  for _, n in ipairs(r.notes) do lines[#lines + 1] = "|cff0d4273" .. n .. "|r" end
+  for _, c in ipairs(r.clashes) do lines[#lines + 1] = "|cffa32117" .. c .. "|r" end
+  for _, n in ipairs(r.notes) do lines[#lines + 1] = "|cff1f3f78" .. n .. "|r" end
   -- List as many quests as the page has room for.
   local top = #lines
   for most = math.min(#r.quests, 6), 0, -1 do
     for i = #lines, top + 1, -1 do lines[i] = nil end
     if #r.quests > 0 then
-      lines[#lines + 1] = most == 0 and ("|cff14572fQuests needed: %d|r"):format(#r.quests) or "|cff14572fQuests needed|r"
+      lines[#lines + 1] = most == 0 and ("|cff1a663bQuests needed: %d|r"):format(#r.quests) or "|cff1a663bQuests needed|r"
       for i = 1, most do lines[#lines + 1] = r.quests[i].title .. ": " .. SP.Names(r.quests[i].who) end
       if most > 0 and #r.quests > most then lines[#lines + 1] = "and " .. (#r.quests - most) .. " more" end
     end
     f.detail:SetText(table.concat(lines, "\n"))
-    if (f.detail:GetStringHeight() or 0) <= 158 then break end
+    if (f.detail:GetStringHeight() or 0) <= 160 then break end
   end
   f.share.Enable2(SP.round ~= nil)
   local left = #SP.QuestsToShare()
