@@ -17,10 +17,10 @@ local R = {
   x = { 910, 853, 60, 60, 30, 30 },
   yes = { 782, 853, 60, 60, 30, 30 },
 }
-SP.INK, SP.BLUE, SP.RED, SP.GREEN = { 0.13, 0.11, 0.1 }, { 0.12, 0.25, 0.47 }, { 0.64, 0.13, 0.09 }, { 0.1, 0.4, 0.23 }
-SP.PENCIL, SP.CREAM = { 0.37, 0.34, 0.29 }, { 0.98, 0.96, 0.9 }
+SP.INK, SP.RED, SP.GREEN = { 0.16, 0.08, 0.03 }, { 0.56, 0.1, 0.04 }, { 0.13, 0.32, 0.13 }
+SP.SEPIA, SP.FADED, SP.CREAM = { 0.27, 0.14, 0.05 }, { 0.38, 0.26, 0.13 }, { 0.97, 0.91, 0.76 }
 -- Everyone in the party writes in their own ink.
-SP.INKS = { SP.BLUE, SP.RED, SP.GREEN, { 0.62, 0.33, 0.03 }, { 0.41, 0.17, 0.53 } }
+SP.INKS = { { 0.08, 0.2, 0.36 }, SP.RED, SP.GREEN, { 0.45, 0.25, 0.01 }, { 0.32, 0.11, 0.36 } }
 
 local function Smooth(t)
   if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
@@ -63,10 +63,10 @@ function SP.Nine(f, key, cap)
   f.Look(key)
 end
 
--- Handwriting for the alphabets these fonts have, and the game's own font for the rest.
+-- Old map lettering for the alphabets these fonts have, and the game's own font for the rest.
 local HAND = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale()]
 function SP.SetFont(o, size, heading)
-  local file = PATH .. (heading and "Fonts\\Kalam.ttf" or "Fonts\\PatrickHand.ttf")
+  local file = PATH .. (heading and "Fonts\\PirataOne.ttf" or "Fonts\\MapText.ttf")
   if not (HAND and o:SetFont(file, size, "")) then o:SetFont(STANDARD_TEXT_FONT, size - 2, "") end
 end
 function SP.Text(parent, x, y, w, size, color, str, heading)
@@ -99,11 +99,11 @@ local function Base(parent, x, y, w, h, label, click, size, color)
   b:SetPoint("TOPLEFT", x, y)
   b:SetNormalFontObject(SP.Font(size, color))
   b:SetHighlightFontObject(SP.Font(size, color))
-  b:SetDisabledFontObject(SP.Font(size, SP.PENCIL))
+  b:SetDisabledFontObject(SP.Font(size, SP.FADED))
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetPoint("TOPLEFT", 3, -3)
   hl:SetPoint("BOTTOMRIGHT", -3, 3)
-  hl:SetColorTexture(1, 0.85, 0.3, 0.22) -- like a highlighter pen
+  hl:SetColorTexture(1, 0.8, 0.4, 0.2)
   b:SetText(label)
   b:SetScript("OnClick", click)
   return b
@@ -141,7 +141,7 @@ function SP.Check(parent, x, y, w, size, click)
   b.text:SetWordWrap(false)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints()
-  hl:SetColorTexture(1, 0.85, 0.3, 0.22)
+  hl:SetColorTexture(1, 0.95, 0.7, 0.3)
   b:SetScript("OnClick", click)
   function b.Tick(on) SP.Art(b.box, on and "tick" or "box") end
   return b

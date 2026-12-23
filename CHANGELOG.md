@@ -1,5 +1,55 @@
 # Same Page - Changelog
 
+## v1.0.9
+
+**Release name:** Same Page v1.0.9
+
+### New
+
+- Works in raids. Same Page now works in raid groups of up to 40, including pick-up raids. It asks, reads replies and shares results in raid chat, and opens by itself the first time your raid goes in.
+- Raid list on the map. Players are shown five at a time, with the ones who have answered first. Use the arrows or your mouse wheel to see the rest.
+- Fills in quests for players without the add-on. If they have a dungeon or raid quest that you have too, it now shows on the map by itself.
+- Raid quests are marked [Raid] and can be shared like dungeon quests.
+- Raid demo. Type /samepage demo raid while not in a group to see it with a made-up raid.
+
+### Changed
+
+- Chat messages now start with "Same Page add-on", so people know the question comes from an add-on.
+- Someone who answers in chat no longer shows "no quests" when they just didn't mention any.
+- Long lists of names are shortened, such as "Aria, Bren, Cora and 12 more".
+
+### Good to know
+
+- The game doesn't let an add-on see another player's whole quest log, so quests that only they have still need to be typed in chat, such as "45 full need Blackmaw Magic".
+- Everyone using the add-on in your group should update. Older versions don't work in raids and won't pick up chat replies to the new message.
+
+## v1.0.8
+
+**Release name:** Same Page v1.0.8
+
+### Changed
+
+- The treasure map minimap button now sits in a round gold frame, so it matches your other minimap buttons.
+
+### Please note
+
+- This version has a new picture file. Close WoW completely and start it again after updating. A /reload is not enough.
+
+## v1.0.7
+
+**Release name:** Same Page v1.0.7
+
+### New
+
+- Treasure map look. The shared page is now a weathered old map with burnt edges, fold marks, a compass and faded drawings. Your own note is a scrap of the map, pinned down with a dagger.
+- Your party is a trail on the map. Each player is a stop along the way, marked once they've answered, and the trail ends at the X.
+- A ribbon shows where you stand: "All agreed" or "Talk first".
+- New minimap button: a scrap of treasure map with an X.
+
+### Please note
+
+- This version has new picture files and fonts. Close WoW completely and start it again after updating. A /reload is not enough.
+
 ## v1.0.6
 
 **Release name:** Same Page v1.0.6
