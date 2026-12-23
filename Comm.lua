@@ -298,6 +298,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
       SamePageDB = SamePageDB or {}
       if SamePageDB.popup == nil then SamePageDB.popup = true end
       -- Forget the last group if you have been logged out for an hour.
+      SP.InitMinimap()
       local run = SamePageDB.run
       if not run or not run.places or GetServerTime() - (run.at or 0) > 3600 then
         SamePageDB.run = { places = {} }

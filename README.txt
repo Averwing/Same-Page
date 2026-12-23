@@ -1,4 +1,4 @@
-SAME PAGE v1.0.4 for World of Warcraft: Forever 1.60.1
+SAME PAGE v1.0.5 for World of Warcraft: Forever 1.60.1
 
 INSTALL
 1. Close the game.
@@ -9,6 +9,7 @@ USE
 /samepage         open or close the window
 /samepage quests  share your next quest for this dungeon
 /samepage demo    try it alone with a made-up group (nothing is sent)
+/samepage minimap show or hide the minimap button
 /samepage popup   turn opening by itself on or off
 
 The window opens by itself the first time your party enters a dungeon. Doing the check

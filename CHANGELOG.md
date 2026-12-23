@@ -1,5 +1,19 @@
 # Same Page - Changelog
 
+## v1.0.5
+
+**Release name:** Same Page v1.0.5
+
+### New
+
+- A whole new look. The window is now an open journal, with your answers on the left page and your party on the right.
+- Minimap button. Left-click opens or closes the window, right-click turns opening by itself on or off, and you can drag it around the minimap. Type /samepage minimap to hide it.
+- Each player has a seal that shows at a glance whether they've answered.
+
+### Please note
+
+- This version adds new picture files. Close WoW completely and start it again after updating. A /reload is not enough.
+
 ## v1.0.4
 
 **Release name:** Same Page v1.0.4
