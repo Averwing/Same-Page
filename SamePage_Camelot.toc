@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Same Page
-## Notes: Compare time, quests, pace and first-timers before a dungeon, so nobody has to leave mid-run.
-## Version: 1.0.8
+## Notes: Compare time, quests, pace and first-timers before a dungeon or raid, so nobody has to leave mid-run.
+## Version: 1.1.2
 ## X-Curse-Project-ID: 1894692
 ## Category: Dungeons & Raids
 ## SavedVariables: SamePageDB

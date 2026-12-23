@@ -19,7 +19,8 @@ local function Choices(parent, y, widths, options, key)
   return set
 end
 
--- Your quests, dungeon quests first.
+-- Your quests, dungeon and raid quests first.
+local TAGS = { [81] = "Dungeon", [62] = "Raid", [88] = "Raid", [89] = "Raid" }
 function SP.MyQuests()
   local out, header = {}, ""
   if not (C_QuestLog and C_QuestLog.GetInfo) then return out end
@@ -28,12 +29,12 @@ function SP.MyQuests()
     if q and q.isHeader then header = q.title or "" end
     if q and not q.isHeader and not q.isHidden and q.questID and q.title then
       local tag = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(q.questID)
-      out[#out + 1] = { id = q.questID, title = q.title, dungeon = tag and tag.tagID == 81 or false,
+      out[#out + 1] = { id = q.questID, title = q.title, dungeon = tag and TAGS[tag.tagID] or false,
         header = header }
     end
   end
   table.sort(out, function(a, b)
-    if a.dungeon ~= b.dungeon then return a.dungeon end
+    if not a.dungeon ~= not b.dungeon then return a.dungeon and true or false end
     return a.title < b.title
   end)
   return out
@@ -53,27 +54,61 @@ function SP.DungeonName()
   return typed ~= "" and typed or SP.round and SP.round.dungeon or ""
 end
 
--- True when everyone else in the party already has the quest.
+-- True when everyone else in the group already has the quest.
 local function EveryoneHas(id)
   if not C_QuestLog.IsUnitOnQuest then return false end
   local others = false
-  for i = 1, 4 do
-    local u = "party" .. i
-    if UnitExists(u) then
-      others = true
-      local on = C_QuestLog.IsUnitOnQuest(u, id)
-      if issecretvalue and issecretvalue(on) or not on then return false end
-    end
+  for _, u in ipairs(SP.Units()) do
+    others = true
+    local on = C_QuestLog.IsUnitOnQuest(u, id)
+    if issecretvalue and issecretvalue(on) or not on then return false end
   end
   return others
 end
 
--- Quests for this dungeon that can still be offered to someone in the party.
-function SP.QuestsToShare()
-  local out, ticked, name = {}, {}, SP.DungeonName()
-  if SP.demo or not IsInGroup() or IsInRaid() or name == "" then return out end
+-- Your quests for this dungeon or raid, and any others you ticked.
+-- Outside, with no name typed or one that fits no quest, it is all your dungeon and raid quests.
+local function RunQuests()
+  local ticked, mine, all = {}, SP.MyQuests(), {}
   for _, q in ipairs(SP.draft.quests) do ticked[q.id] = true end
-  for _, q in ipairs(SP.ForDungeon(SP.MyQuests(), name, SamePageDB.zone, ticked)) do
+  local name = SP.DungeonName()
+  if SP.InInstance() then return SP.ForDungeon(mine, name, SamePageDB.zone, ticked) end
+  if name ~= "" then
+    for _, q in ipairs(SP.ForDungeon(mine, name, "", {})) do all[#all + 1] = q end
+    if #all > 0 then return SP.ForDungeon(mine, name, SamePageDB.zone, ticked) end
+  end
+  for _, q in ipairs(mine) do
+    if q.dungeon or ticked[q.id] then all[#all + 1] = q end
+  end
+  return all
+end
+
+-- [guid] = which of those quests each player has too. The game can't list a player's quests,
+-- but it answers "is this player on this quest?" even when they don't have the add-on.
+function SP.SeenQuests()
+  local out = {}
+  if SP.demo or not IsInGroup() or not C_QuestLog.IsUnitOnQuest then return out end
+  local mine = RunQuests()
+  if #mine == 0 then return out end
+  for _, p in ipairs(SP.Roster()) do
+    local a = SP.answers[p.guid]
+    if p.unit and (not a or a.viaChat) then
+      local list = {}
+      for _, q in ipairs(mine) do
+        local on = C_QuestLog.IsUnitOnQuest(p.unit, q.id)
+        if not (issecretvalue and issecretvalue(on)) and on then list[#list + 1] = { id = q.id, title = q.title } end
+      end
+      out[p.guid] = list
+    end
+  end
+  return out
+end
+
+-- Quests for this dungeon that can still be offered to someone in the group.
+function SP.QuestsToShare()
+  local out = {}
+  if SP.demo or not IsInGroup() then return out end
+  for _, q in ipairs(RunQuests()) do
     if not SP.shared[q.id] and C_QuestLog.IsPushableQuest(q.id) and not EveryoneHas(q.id) then
       out[#out + 1] = q
     end
@@ -81,22 +116,31 @@ function SP.QuestsToShare()
   return out
 end
 
+local function SharedCount()
+  local n = 0
+  for _ in pairs(SP.shared) do n = n + 1 end
+  return n
+end
+
 -- The game allows one shared quest per click or typed command, so each press offers the next one.
 function SP.ShareNextQuest()
-  if not IsInGroup() or IsInRaid() then SP.Say("join a party to share quests."); return end
-  if SP.DungeonName() == "" then SP.Say("type the dungeon name first, or go inside."); return end
+  if not IsInGroup() then SP.Say("join a party or raid to share quests."); return end
   local list = SP.QuestsToShare()
   if #list == 0 and next(SP.shared) then
     wipe(SP.shared) -- pressed again after the last one: start over
     list = SP.QuestsToShare()
   end
   local q = list[1]
-  if not q then SP.Say("no quests to share for " .. SP.DungeonName() .. "."); return end
+  if not q then SP.Say("no quests to share right now."); return end
   local index = C_QuestLog.GetLogIndexForQuestID(q.id)
   if not index then return end
   SP.shared[q.id] = true
+  SP.Handled()
   QuestLogPushQuest(index)
-  SP.Say(("shared %s. %s"):format(q.title, #list > 1 and (#list - 1) .. " left, press again for the next one." or "That was the last one."))
+  local n = SharedCount()
+  local total = n + #list - 1
+  SP.Say(("shared quest %d of %d: %s. %s"):format(n, total, q.title, n < total
+    and "Once it's accepted, click again for the next one." or "That was the last one."))
   SP.Refresh()
 end
 
@@ -118,6 +162,7 @@ local function Handle(x, y, w, h)
   s:RegisterForDrag("LeftButton")
   s:SetScript("OnDragStart", function() f:StartMoving() end)
   s:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+  return s
 end
 
 local function Build()
@@ -132,7 +177,9 @@ local function Build()
   tinsert(UISpecialFrames, "SamePageFrame") -- Escape closes it
   SP.Put(f, "pages", "BACKGROUND"):SetPoint("TOPLEFT", 0, 0)
   Handle(12, -48, 306, 436)
-  Handle(318, -10, 472, 538)
+  local map = Handle(318, -10, 472, 538)
+  map:EnableMouseWheel(true) -- scrolls through the players in a raid
+  map:SetScript("OnMouseWheel", function(_, delta) f.whoPage = f.whoPage - delta; SP.Refresh() end)
 
   -- Your scrap of the map on the left: your answers
   SP.Text(f, 34, -56, 200, 27, SP.RED, "My note", true)
@@ -162,7 +209,6 @@ local function Build()
   f.noQuests = SP.Text(f, 28, -270, 286, 15, SP.FADED, "Your quest log is empty.")
 
   f.send = SP.Button(f, 26, -398, 290, 36, "", function()
-    if IsInRaid() then SP.Say("this works in parties of five, not raids."); return end
     f.dungeon:ClearFocus()
     SP.Submit(f.dungeon:GetText())
   end, "ink", 18)
@@ -170,7 +216,7 @@ local function Build()
   f.ask:SetScript("OnEnter", function(b)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText("Ask in chat")
-    GameTooltip:AddLine("For players without the addon. It asks the question in party chat, and their replies are written on the page.", 1, 1, 1, true)
+    GameTooltip:AddLine("For players without the addon. It asks the question in " .. SP.ChatName() .. ", and their replies are written on the page.", 1, 1, 1, true)
     GameTooltip:Show()
   end)
   f.ask:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -193,7 +239,7 @@ local function Build()
   f.stamp = SP.Put(f, "st_ok", "OVERLAY")
   f.stamp:SetPoint("TOPLEFT", 578, -14)
 
-  SP.Text(f, 380, -73, 72, 17, SP.INK, "Dungeon:")
+  f.place = SP.Text(f, 380, -73, 72, 17, SP.INK, "")
   f.dungeon = CreateFrame("EditBox", nil, f)
   f.dungeon:SetSize(308, 24)
   f.dungeon:SetPoint("TOPLEFT", 452, -69)
@@ -205,7 +251,7 @@ local function Build()
   f.dungeon:SetScript("OnEscapePressed", f.dungeon.ClearFocus)
 
   -- Each player is a stop on the trail
-  f.people = {}
+  f.people, f.whoPage = {}, 1
   for i = 1, 5 do
     local y = -105 - (i - 1) * 36
     local p = { icon = SP.Put(f, "dots", "ARTWORK", 24) }
@@ -216,13 +262,21 @@ local function Build()
     p.info:SetWordWrap(false)
     f.people[i] = p
   end
+  -- A raid does not fit on one page, so these turn to the next five players.
+  f.whoText = SP.Text(f, 560, -106, 152, 14, SP.FADED, "")
+  f.whoText:SetJustifyH("RIGHT")
+  f.whoPrev = SP.Button(f, 720, -102, 26, 22, "<", function() f.whoPage = f.whoPage - 1; SP.Refresh() end)
+  f.whoNext = SP.Button(f, 750, -102, 26, 22, ">", function() f.whoPage = f.whoPage + 1; SP.Refresh() end)
   f.verdict = SP.Text(f, 380, -283, 396, 24, SP.FADED, "", true)
   f.verdict:SetWordWrap(false)
   f.detail = SP.Text(f, 380, -308, 396, 14, SP.INK)
   f.detail:SetSpacing(4)
   f.shareQuests = SP.Button(f, 340, -470, 436, 32, "", SP.ShareNextQuest, "ink", 17)
-  f.share = SP.Button(f, 340, -504, 436, 28, "Share result in party chat", SP.ShareResult)
+  f.share = SP.Button(f, 340, -504, 436, 28, "", SP.ShareResult)
 end
+
+local function Short(s) return #s > 32 and SP.Clean(s, 30) .. "..." or s end
+local function QuestCount(n) return (n == 0 and "no" or n) .. (n == 1 and " quest" or " quests") end
 
 local TITLES = { ok = "GREEN", wait = "FADED", clash = "RED" }
 local function Verdict(text, kind)
@@ -255,7 +309,8 @@ function SP.Refresh()
     local q = quests[(f.page - 1) * QROWS + i]
     row.quest = q
     row:SetShown(q ~= nil)
-    row.text:SetText(q and ((q.dungeon and "|cff8f1a0a[Dungeon]|r " or "") .. q.title) or "")
+    row.text:SetText(q and ((q.dungeon and "|cff8f1a0a[" .. q.dungeon .. "]|r " or "")
+      .. (SP.shared[q.id] and "|cff215221(shared)|r " or "") .. q.title) or "")
     local on = false
     if q then for _, d in ipairs(SP.draft.quests) do on = on or d.id == q.id end end
     row.Tick(on)
@@ -268,7 +323,8 @@ function SP.Refresh()
     or mine and "Update my line" or "Add to the page")
 
   local roster = SP.Roster()
-  local r = SP.Compare(roster, SP.answers)
+  local seen = SP.SeenQuests()
+  local r = SP.Compare(roster, SP.answers, seen)
   if not SP.round then
     Verdict("Fill in your note to begin", "wait")
   else
@@ -276,19 +332,35 @@ function SP.Refresh()
     if kind == "wait" then text = ("Waiting for %d answer%s"):format(#r.waiting, #r.waiting == 1 and "" or "s") end
     Verdict(text, kind)
   end
+  -- In a raid, players who have answered come first.
+  local show, later = {}, {}
+  for _, p in ipairs(roster) do
+    local list = (#roster <= #f.people or SP.answers[p.guid]) and show or later
+    list[#list + 1] = p
+  end
+  for _, p in ipairs(later) do show[#show + 1] = p end
+  local whoPages = math.max(1, math.ceil(#show / #f.people))
+  f.whoPage = math.max(1, math.min(f.whoPage, whoPages))
+  local from = (f.whoPage - 1) * #f.people
+  f.whoText:SetText(whoPages > 1 and ("%d-%d of %d"):format(from + 1, math.min(from + #f.people, #show), #show) or "")
+  f.whoPrev:SetShown(f.whoPage > 1)
+  f.whoNext:SetShown(f.whoPage < whoPages)
   for i, row in ipairs(f.people) do
-    local p = roster[i]
+    local p = show[from + i]
     local a = p and SP.answers[p.guid]
     row.icon:SetShown(p ~= nil)
     row.name:SetText(p and p.name or "")
     if not p then row.info:SetText("")
     elseif not a then
       SP.Art(row.icon, "dots")
-      row.info:SetText("|cff614221hasn't written anything yet|r")
+      local n = #SP.QuestsOf(nil, seen[p.guid])
+      row.info:SetText("|cff614221hasn't written anything yet" .. (n > 0 and "  -  " .. QuestCount(n) or "") .. "|r")
     else
       SP.Art(row.icon, "yes")
-      row.info:SetText(table.concat({ SP.TimeText(a.time), SP.StyleText(a.style),
-        (#a.quests == 0 and "no" or #a.quests) .. (#a.quests == 1 and " quest" or " quests") }, "  -  ")
+      local n = #SP.QuestsOf(a, seen[p.guid])
+      row.info:SetText(SP.TimeText(a.time) .. "  -  " .. SP.StyleText(a.style)
+        -- no quests found for someone who answered in chat only means we don't know
+        .. ((n > 0 or not a.viaChat) and "  -  " .. QuestCount(n) or "")
         .. (a.first and "  -  |cff14335cFirst time|r" or "") .. (a.viaChat and "  (chat)" or ""))
     end
   end
@@ -307,15 +379,23 @@ function SP.Refresh()
     f.detail:SetText(table.concat(lines, "\n"))
     if (f.detail:GetStringHeight() or 0) <= 160 then break end
   end
-  f.share.Enable2(SP.round ~= nil)
-  local left = #SP.QuestsToShare()
+  local place = SP.InRaid() and "raid" or "dungeon"
+  f.place:SetText(place == "raid" and "Raid:" or "Dungeon:")
+  local some = #r.quests > 0 or #r.waiting < #roster
+  f.share:SetText(not IsInGroup() and not SP.demo and "Join a group to share the result"
+    or some and "Share result in " .. SP.ChatName() or "No answers to share yet")
+  f.share.Enable2(some and (IsInGroup() or SP.demo ~= nil))
+  local toShare, n = SP.QuestsToShare(), SharedCount()
+  local left = #toShare
   f.shareQuests.Enable2(left > 0 or next(SP.shared) ~= nil)
-  f.shareQuests:SetText(left > 0 and ("Share next dungeon quest (%d left)"):format(left)
-    or next(SP.shared) and "Share dungeon quests again" or "No dungeon quests to share")
+  f.shareQuests:SetText(not IsInGroup() and "Join a group to share quests" or left > 0
+    and ("Share quest %d of %d: %s"):format(n + 1, n + left, Short(toShare[1].title))
+    or n > 0 and ("All %d shared. Click to go again"):format(n) or ("No %s quests to share"):format(place))
 end
 
 function SP.Show()
   if not f then Build() end
+  if not f:IsShown() or SP.demo then f.whoPage = 1 end
   f:Show()
   SP.Refresh()
 end
@@ -335,7 +415,9 @@ function SP.TogglePopup()
   SP.Say("opening by itself is now " .. (SamePageDB.popup and "on." or "off."))
 end
 
-function SP.Demo()
+function SP.InRaid() return SP.demo and #SP.demo > 5 or not SP.demo and IsInRaid() end
+
+function SP.Demo(raid)
   if IsInGroup() then SP.Say("leave your group to try the demo."); return end
   SP.Reset()
   local me = UnitGUID("player")
@@ -348,6 +430,16 @@ function SP.Demo()
   SP.answers.d2 = { time = 0, style = "any", first = true, quests = { vc }, at = now }
   SP.answers.d3 = { time = 120, style = "full", first = false, quests = { vc, { id = 2, title = "Red Silk Bandanas" } }, at = now }
   SP.answers.d4 = { time = 30, style = "any", first = false, quests = {}, at = now, viaChat = true }
+  if raid then
+    SP.round.dungeon = "Molten Core"
+    for i = 6, 25 do
+      SP.demo[i] = { guid = "d" .. i, name = "Raider " .. i }
+      if i % 3 > 0 then
+        SP.answers["d" .. i] = { time = i % 4 == 0 and 90 or 120, style = i % 5 == 0 and "any" or "full", first = i % 7 == 0,
+          quests = {}, at = now, viaChat = i % 2 == 0 }
+      end
+    end
+  end
   SP.Show()
   SP.Say("demo group loaded. Nothing is sent. Press Start over to leave the demo.")
 end
@@ -356,10 +448,11 @@ SLASH_SAMEPAGE1, SLASH_SAMEPAGE2 = "/samepage", "/spg"
 SlashCmdList.SAMEPAGE = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "demo" then SP.Demo()
+  elseif msg == "demo raid" then SP.Demo(true)
   elseif msg == "quests" then SP.ShareNextQuest()
   elseif msg == "popup" then
     SP.TogglePopup()
   elseif msg == "minimap" then SP.ToggleMinimap()
-  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage demo shows an example. /samepage popup turns auto-open on or off. /samepage minimap hides or shows the minimap button.")
+  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage demo or /samepage demo raid shows an example. /samepage popup turns auto-open on or off. /samepage minimap hides or shows the minimap button.")
   else SamePage_Toggle() end
 end

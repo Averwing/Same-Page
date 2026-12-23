@@ -1,4 +1,4 @@
-SAME PAGE v1.0.8 for World of Warcraft: Forever 1.60.1
+SAME PAGE v1.1.2 for World of Warcraft: Forever 1.60.1
 
 INSTALL
 1. Close the game.
@@ -9,13 +9,14 @@ USE
 /samepage         open or close the window
 /samepage quests  share your next quest for this dungeon
 /samepage demo    try it alone with a made-up group (nothing is sent)
+/samepage demo raid  the same, with a made-up raid
 /samepage minimap show or hide the minimap button
 /samepage popup   turn opening by itself on or off
 
-The window opens by itself the first time your party enters a dungeon. Doing the check
-before you go in is still best. Works in parties, not raids.
-Players without the addon can answer in party chat after you press Ask in chat,
-inside or outside the dungeon:
+The window opens by itself the first time your group enters a dungeon or raid. Doing the check
+before you go in is still best. Works in parties and raids of up to 40.
+Players without the addon can answer in party or raid chat after you press Ask in chat,
+inside or outside:
   45 full
   60 quick new
   1h 30m either

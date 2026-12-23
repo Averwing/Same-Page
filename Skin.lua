@@ -67,7 +67,9 @@ end
 local HAND = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale()]
 function SP.SetFont(o, size, heading)
   local file = PATH .. (heading and "Fonts\\PirataOne.ttf" or "Fonts\\MapText.ttf")
-  if not (HAND and o:SetFont(file, size, "")) then o:SetFont(STANDARD_TEXT_FONT, size - 2, "") end
+  if HAND then o:SetFont(file, size, "") end
+  -- Ask afterwards, because setting a font on a button's font object does not say if it worked.
+  if not HAND or not o:GetFont() then o:SetFont(STANDARD_TEXT_FONT, size - 2, "") end
 end
 function SP.Text(parent, x, y, w, size, color, str, heading)
   local t = parent:CreateFontString(nil, "OVERLAY")
