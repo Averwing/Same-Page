@@ -2,6 +2,8 @@
 
 World of Warcraft: Forever addon that lets your party compare time, quests, pace and first-timers before a dungeon.
 
+![The Same Page window: an old treasure map with your note on the left and the party on the right](art/preview.png)
+
 - Everyone says how long they have, full clear or quick run, which quests they need, and whether it's their first time.
 - The window shows where the group disagrees before anyone has to leave mid-run.
 - Players without the addon can answer in party chat.
