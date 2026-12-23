@@ -1,8 +1,8 @@
 # Same Page - Changelog
 
-## v1.0.10
+## v1.1.0
 
-**Release name:** Same Page v1.0.10
+**Release name:** Same Page v1.1.0
 
 ### Changed
 

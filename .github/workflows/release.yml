@@ -27,8 +27,9 @@ jobs:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
         run: |
           version=$(sed -n 's/^## Version: *//p' SamePage.toc | tr -d '\r ')
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::SamePage.toc has no proper version number"; exit 1
+          # After 1.0.9 comes 1.1.0, and after 1.9.9 comes 2.0.0.
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]\.[0-9]$ ]]; then
+            echo "::error::The version in SamePage.toc must look like 1.1.0, with no number over 9 after the first"; exit 1
           fi
           if [ -n "$(git tag -l "v$version")" ]; then
             echo "v$version was already released. Nothing to do."
