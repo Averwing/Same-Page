@@ -134,8 +134,8 @@ local function Build()
   Handle(12, -48, 306, 436)
   Handle(318, -10, 472, 538)
 
-  -- The note clipped on the left: your answers
-  SP.Text(f, 34, -58, 200, 22, SP.RED, "My note", true)
+  -- Your scrap of the map on the left: your answers
+  SP.Text(f, 34, -56, 200, 27, SP.RED, "My note", true)
   SP.Text(f, 28, -98, 290, 16, SP.INK, "How long do you have?")
   f.time = Choices(f, -118, { 48, 48, 48, 54, 76 }, {
     { label = "30m", value = 30 }, { label = "60m", value = 60 }, { label = "90m", value = 90 },
@@ -159,7 +159,7 @@ local function Build()
     c:SetScript("OnClick", function() ToggleQuest(c.quest); SP.Refresh() end)
     f.rows[i] = c
   end
-  f.noQuests = SP.Text(f, 28, -270, 286, 15, SP.PENCIL, "Your quest log is empty.")
+  f.noQuests = SP.Text(f, 28, -270, 286, 15, SP.FADED, "Your quest log is empty.")
 
   f.send = SP.Button(f, 26, -398, 290, 36, "", function()
     if IsInRaid() then SP.Say("this works in parties of five, not raids."); return end
@@ -182,7 +182,7 @@ local function Build()
   end)
 
   -- The page everyone shares
-  SP.Text(f, 380, -22, 200, 34, SP.BLUE, "Same Page", true)
+  SP.Text(f, 380, -20, 200, 40, SP.SEPIA, "Same Page", true)
   local close = CreateFrame("Button", nil, f)
   close:SetSize(26, 26)
   close:SetPoint("TOPLEFT", 756, -18)
@@ -197,14 +197,14 @@ local function Build()
   f.dungeon = CreateFrame("EditBox", nil, f)
   f.dungeon:SetSize(308, 24)
   f.dungeon:SetPoint("TOPLEFT", 452, -69)
-  f.dungeon:SetFontObject(SP.Font(18, SP.BLUE))
+  f.dungeon:SetFontObject(SP.Font(18, SP.SEPIA))
   f.dungeon:SetTextInsets(4, 4, 0, 0)
   f.dungeon:SetAutoFocus(false)
   f.dungeon:SetMaxLetters(40)
   f.dungeon:SetScript("OnEnterPressed", f.dungeon.ClearFocus)
   f.dungeon:SetScript("OnEscapePressed", f.dungeon.ClearFocus)
 
-  -- Two ruled lines for each player
+  -- Each player is a stop on the trail
   f.people = {}
   for i = 1, 5 do
     local y = -105 - (i - 1) * 36
@@ -216,7 +216,7 @@ local function Build()
     p.info:SetWordWrap(false)
     f.people[i] = p
   end
-  f.verdict = SP.Text(f, 380, -284, 396, 20, SP.PENCIL, "", true)
+  f.verdict = SP.Text(f, 380, -283, 396, 24, SP.FADED, "", true)
   f.verdict:SetWordWrap(false)
   f.detail = SP.Text(f, 380, -308, 396, 14, SP.INK)
   f.detail:SetSpacing(4)
@@ -224,7 +224,7 @@ local function Build()
   f.share = SP.Button(f, 340, -504, 436, 28, "Share result in party chat", SP.ShareResult)
 end
 
-local TITLES = { ok = "GREEN", wait = "PENCIL", clash = "RED" }
+local TITLES = { ok = "GREEN", wait = "FADED", clash = "RED" }
 local function Verdict(text, kind)
   f.verdict:SetText(text)
   f.verdict:SetTextColor(unpack(SP[TITLES[kind]]))
@@ -255,7 +255,7 @@ function SP.Refresh()
     local q = quests[(f.page - 1) * QROWS + i]
     row.quest = q
     row:SetShown(q ~= nil)
-    row.text:SetText(q and ((q.dungeon and "|cffa32117[Dungeon]|r " or "") .. q.title) or "")
+    row.text:SetText(q and ((q.dungeon and "|cff8f1a0a[Dungeon]|r " or "") .. q.title) or "")
     local on = false
     if q then for _, d in ipairs(SP.draft.quests) do on = on or d.id == q.id end end
     row.Tick(on)
@@ -284,23 +284,23 @@ function SP.Refresh()
     if not p then row.info:SetText("")
     elseif not a then
       SP.Art(row.icon, "dots")
-      row.info:SetText("|cff7a7264hasn't written anything yet|r")
+      row.info:SetText("|cff614221hasn't written anything yet|r")
     else
       SP.Art(row.icon, "yes")
       row.info:SetText(table.concat({ SP.TimeText(a.time), SP.StyleText(a.style),
-        #a.quests .. (#a.quests == 1 and " quest" or " quests") }, "  -  ")
-        .. (a.first and "  -  |cff1f3f78First time|r" or "") .. (a.viaChat and "  (chat)" or ""))
+        (#a.quests == 0 and "no" or #a.quests) .. (#a.quests == 1 and " quest" or " quests") }, "  -  ")
+        .. (a.first and "  -  |cff14335cFirst time|r" or "") .. (a.viaChat and "  (chat)" or ""))
     end
   end
   local lines = {}
-  for _, c in ipairs(r.clashes) do lines[#lines + 1] = "|cffa32117" .. c .. "|r" end
-  for _, n in ipairs(r.notes) do lines[#lines + 1] = "|cff1f3f78" .. n .. "|r" end
+  for _, c in ipairs(r.clashes) do lines[#lines + 1] = "|cff8f1a0a" .. c .. "|r" end
+  for _, n in ipairs(r.notes) do lines[#lines + 1] = "|cff14335c" .. n .. "|r" end
   -- List as many quests as the page has room for.
   local top = #lines
   for most = math.min(#r.quests, 6), 0, -1 do
     for i = #lines, top + 1, -1 do lines[i] = nil end
     if #r.quests > 0 then
-      lines[#lines + 1] = most == 0 and ("|cff1a663bQuests needed: %d|r"):format(#r.quests) or "|cff1a663bQuests needed|r"
+      lines[#lines + 1] = most == 0 and ("|cff215221Quests needed: %d|r"):format(#r.quests) or "|cff215221Quests needed|r"
       for i = 1, most do lines[#lines + 1] = r.quests[i].title .. ": " .. SP.Names(r.quests[i].who) end
       if most > 0 and #r.quests > most then lines[#lines + 1] = "and " .. (#r.quests - most) .. " more" end
     end

@@ -1,5 +1,20 @@
 # Same Page - Changelog
 
+## v1.0.7
+
+**Release name:** Same Page v1.0.7
+
+### New
+
+- Treasure map look. The shared page is now a weathered old map with burnt edges, fold marks, a compass and faded drawings. Your own note is a scrap of the map, pinned down with a dagger.
+- Your party is a trail on the map. Each player is a stop along the way, marked once they've answered, and the trail ends at the X.
+- A ribbon shows where you stand: "All agreed" or "Talk first".
+- New minimap button: a scrap of treasure map with an X.
+
+### Please note
+
+- This version has new picture files and fonts. Close WoW completely and start it again after updating. A /reload is not enough.
+
 ## v1.0.6
 
 **Release name:** Same Page v1.0.6
