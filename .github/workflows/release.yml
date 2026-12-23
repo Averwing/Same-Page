@@ -1,4 +1,4 @@
-# Sends a new version to CurseForge.
+# Sends a new version to CurseForge, then adds it to the Releases page on GitHub.
 # It runs when main changes, and uploads only if SamePage.toc has a version that was not released before.
 # So: only put a new version on main when it should go out to players.
 name: Release
@@ -64,3 +64,12 @@ jobs:
         env:
           TAG: ${{ steps.check.outputs.tag }}
         run: git push origin "refs/tags/$TAG"
+
+      - name: Add it to the Releases page
+        if: steps.check.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          python3 .github/scripts/notes.py "$TAG" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" .release/SamePage.zip --verify-tag --latest --title "Same Page $TAG" --notes-file "$RUNNER_TEMP/notes.md"
