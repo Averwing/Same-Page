@@ -1,5 +1,17 @@
 # Same Page - Changelog
 
+## v1.1.2
+
+**Release name:** Same Page v1.1.2
+
+### Changed
+
+- No pop-up at the portal if you've already used it. If you ask in chat, add your answers, or share a quest or the result before going in, the window no longer opens when you enter the dungeon or raid.
+
+### Good to know
+
+- This only counts for the next dungeon or raid you enter. For the one after that, the window opens as usual unless you've used it again first.
+
 ## v1.1.1
 
 **Release name:** Same Page v1.1.1

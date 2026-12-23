@@ -115,6 +115,11 @@ local function SendMine()
   for i, q in ipairs(a.quests) do Send("Q", SP.round.id, me, i, q.id, q.title) end
 end
 
+-- You used the window yourself before going in, so it need not open at the next portal.
+function SP.Handled()
+  if not SP.demo and IsInGroup() and not SP.InInstance() then SamePageDB.run.handled = true end
+end
+
 function SP.NewRound(dungeon)
   SP.round = {
     id = ("%d%03d"):format(GetServerTime(), math.random(0, 999)),
@@ -131,6 +136,7 @@ function SP.Submit(dungeon)
   if not SP.round then SP.NewRound(dungeon) end
   local d, quests = SP.draft, {}
   for i, q in ipairs(d.quests) do quests[i] = { id = q.id, title = SP.Clean(q.title, 60) } end
+  SP.Handled()
   SP.answers[UnitGUID("player")] =
     { time = d.time, style = d.style, first = d.first or false, quests = quests, at = GetTime() }
   SendMine()
@@ -223,6 +229,7 @@ function SP.AskInChat(dungeon)
   if not ok then Say(why); return end
   if not SP.round then SP.NewRound(dungeon) end
   SP.round.asked = true
+  SP.Handled()
   GroupChat(SP.ASK_TAG .. ' how long do you have, and full or quick run? Reply like "45 full" or "60 quick new" (new = first time). Add "need <quest>" for a quest.')
 end
 
@@ -244,6 +251,7 @@ function SP.ShareResult()
   if SP.demo then for _, l in ipairs(SP.SummaryLines()) do Say(l) end; return end
   local ok, why = SP.CanChat()
   if not ok then Say(why); return end
+  SP.Handled()
   for i, l in ipairs(SP.SummaryLines()) do
     C_Timer.After((i - 1) * 0.4, function() if SP.CanChat() then GroupChat(l) end end)
   end
@@ -305,6 +313,9 @@ local function OnEnterDungeon()
   SamePageDB.run.places[name] = true
   wipe(SP.shared)
   if SP.round and SP.round.dungeon == "" then SP.round.dungeon = SP.Clean(name, 40) end
+  local handled = SamePageDB.run.handled
+  SamePageDB.run.handled = nil -- only counts for this portal, not the next dungeon
+  if handled then return end
   local answered = SP.round and SP.answers[UnitGUID("player")]
   local toShare = #SP.QuestsToShare()
   if answered and toShare == 0 then return end

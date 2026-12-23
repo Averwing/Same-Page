@@ -135,6 +135,7 @@ function SP.ShareNextQuest()
   local index = C_QuestLog.GetLogIndexForQuestID(q.id)
   if not index then return end
   SP.shared[q.id] = true
+  SP.Handled()
   QuestLogPushQuest(index)
   local n = SharedCount()
   local total = n + #list - 1
