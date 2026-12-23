@@ -1,23 +1,26 @@
 -- Skin.lua: the look. Artwork, fonts, buttons and tick boxes in one place.
 local _, SP = ...
 local PATH = "Interface\\AddOns\\SamePage\\"
--- name = x, y, width, height in Textures/Journal.tga (1024 x 1024), then size on screen
+-- name = x, y, width, height in Textures/Page.tga (1024 x 1024), then size on screen
 local R = {
-  Book = { 0, 0, 1024, 699, 820, 560 },
-  btn = { 134, 703, 200, 96, 100, 48 },
-  check_off = { 126, 835, 60, 60, 30, 30 },
-  check_on = { 190, 835, 60, 60, 30, 30 },
-  clash = { 382, 835, 60, 60, 30, 30 },
-  green = { 338, 703, 200, 96, 100, 48 },
-  input = { 2, 835, 120, 88, 60, 44 },
-  lite = { 542, 703, 200, 96, 100, 48 },
-  lite_on = { 746, 703, 200, 96, 100, 48 },
-  mini = { 2, 703, 128, 128, 64, 64 },
-  ok = { 254, 835, 60, 60, 30, 30 },
-  wait = { 318, 835, 60, 60, 30, 30 },
+  box = { 654, 853, 60, 60, 30, 30 },
+  dots = { 846, 853, 60, 60, 30, 30 },
+  ink = { 822, 721, 200, 96, 100, 48 },
+  loop = { 410, 853, 240, 96, 120, 48 },
+  mini = { 2, 721, 128, 128, 64, 64 },
+  off = { 206, 853, 200, 96, 100, 48 },
+  pages = { 0, 0, 1024, 717, 800, 560 },
+  plain = { 2, 853, 200, 96, 100, 48 },
+  st_clash = { 478, 721, 340, 120, 170, 60 },
+  st_ok = { 134, 721, 340, 120, 170, 60 },
+  tick = { 718, 853, 60, 60, 30, 30 },
+  x = { 910, 853, 60, 60, 30, 30 },
+  yes = { 782, 853, 60, 60, 30, 30 },
 }
-SP.INK, SP.RED, SP.GREEN, SP.BLUE = { 0.17, 0.09, 0.03 }, { 0.55, 0.07, 0.04 }, { 0.08, 0.34, 0.2 }, { 0.05, 0.26, 0.45 }
-SP.BROWN, SP.GOLD = { 0.36, 0.23, 0.1 }, { 1, 0.86, 0.5 }
+SP.INK, SP.BLUE, SP.RED, SP.GREEN = { 0.13, 0.11, 0.1 }, { 0.12, 0.25, 0.47 }, { 0.64, 0.13, 0.09 }, { 0.1, 0.4, 0.23 }
+SP.PENCIL, SP.CREAM = { 0.37, 0.34, 0.29 }, { 0.98, 0.96, 0.9 }
+-- Everyone in the party writes in their own ink.
+SP.INKS = { SP.BLUE, SP.RED, SP.GREEN, { 0.62, 0.33, 0.03 }, { 0.41, 0.17, 0.53 } }
 
 local function Smooth(t)
   if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
@@ -25,7 +28,7 @@ local function Smooth(t)
 end
 function SP.Art(t, key)
   local r = R[key]
-  t:SetTexture(PATH .. "Textures\\Journal")
+  t:SetTexture(PATH .. "Textures\\Page")
   t:SetTexCoord(r[1] / 1024, (r[1] + r[3]) / 1024, r[2] / 1024, (r[2] + r[4]) / 1024)
   return Smooth(t)
 end
@@ -40,7 +43,7 @@ function SP.Nine(f, key, cap)
   local p = {}
   for row = 1, 3 do for col = 1, 3 do
     local t = Smooth(f:CreateTexture(nil, "BACKGROUND"))
-    t:SetTexture(PATH .. "Textures\\Journal")
+    t:SetTexture(PATH .. "Textures\\Page")
     local x1, x2 = col == 3 and -cap or col == 2 and cap or 0, col == 1 and cap or col == 2 and -cap or 0
     local y1, y2 = row == 3 and cap or row == 2 and -cap or 0, row == 1 and -cap or row == 2 and cap or 0
     t:SetPoint("TOPLEFT", f, (row == 3 and "BOTTOM" or "TOP") .. (col == 3 and "RIGHT" or "LEFT"), x1, y1)
@@ -60,8 +63,11 @@ function SP.Nine(f, key, cap)
   f.Look(key)
 end
 
+-- Handwriting for the alphabets these fonts have, and the game's own font for the rest.
+local HAND = not ({ ruRU = true, koKR = true, zhCN = true, zhTW = true })[GetLocale()]
 function SP.SetFont(o, size, heading)
-  if not (heading and o:SetFont(PATH .. "Fonts\\Heading.ttf", size, "")) then o:SetFont(STANDARD_TEXT_FONT, size, "") end
+  local file = PATH .. (heading and "Fonts\\Kalam.ttf" or "Fonts\\PatrickHand.ttf")
+  if not (HAND and o:SetFont(file, size, "")) then o:SetFont(STANDARD_TEXT_FONT, size - 2, "") end
 end
 function SP.Text(parent, x, y, w, size, color, str, heading)
   local t = parent:CreateFontString(nil, "OVERLAY")
@@ -75,57 +81,68 @@ function SP.Text(parent, x, y, w, size, color, str, heading)
   return t
 end
 local fonts, count = {}, 0
-function SP.Font(size, color, alpha)
-  local id = size .. ":" .. table.concat(color, ":") .. ":" .. (alpha or 1)
+function SP.Font(size, color)
+  local id = size .. ":" .. table.concat(color, ":")
   if not fonts[id] then
     count = count + 1
     local o = CreateFont("SamePageFont" .. count)
     SP.SetFont(o, size)
-    o:SetTextColor(color[1], color[2], color[3], alpha or 1)
-    if color == SP.GOLD then o:SetShadowColor(0, 0, 0, 1); o:SetShadowOffset(1, -1) end
+    o:SetTextColor(color[1], color[2], color[3])
     fonts[id] = o
   end
   return fonts[id]
 end
 
--- kind: "green" (main action), "btn" (red) or "lite" (parchment choice)
-function SP.Button(parent, x, y, w, h, label, click, kind, size)
+local function Base(parent, x, y, w, h, label, click, size, color)
   local b = CreateFrame("Button", nil, parent)
-  kind, size = kind or "btn", size or 13
-  local color = kind == "lite" and SP.INK or SP.GOLD
-  SP.Nine(b, kind, 8)
   b:SetSize(w, h)
   b:SetPoint("TOPLEFT", x, y)
   b:SetNormalFontObject(SP.Font(size, color))
   b:SetHighlightFontObject(SP.Font(size, color))
-  b:SetDisabledFontObject(SP.Font(size, SP.INK, 0.7))
+  b:SetDisabledFontObject(SP.Font(size, SP.PENCIL))
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetPoint("TOPLEFT", 4, -4)
-  hl:SetPoint("BOTTOMRIGHT", -4, 4)
-  hl:SetColorTexture(1, 0.9, 0.6, 0.18)
+  hl:SetPoint("TOPLEFT", 3, -3)
+  hl:SetPoint("BOTTOMRIGHT", -3, 3)
+  hl:SetColorTexture(1, 0.85, 0.3, 0.22) -- like a highlighter pen
   b:SetText(label)
   b:SetScript("OnClick", click)
-  -- A button that can't be used turns to plain parchment.
+  return b
+end
+
+-- kind: "ink" (main action) or "plain". When it can't be used it is only a dashed outline.
+function SP.Button(parent, x, y, w, h, label, click, kind, size)
+  kind = kind or "plain"
+  local b = Base(parent, x, y, w, h, label, click, size or 15, kind == "ink" and SP.CREAM or SP.INK)
+  SP.Nine(b, kind, math.min(10, math.floor(h / 4)))
   function b.Enable2(on)
     b:SetEnabled(on)
-    b.Look(on and kind or "lite")
+    b.Look(on and kind or "off")
   end
+  return b
+end
+
+-- A word you can choose. The chosen one gets circled.
+function SP.Option(parent, x, y, w, label, click)
+  local b = Base(parent, x, y, w, 26, label, click, 16, SP.INK)
+  b.loop = SP.Put(b, "loop", "ARTWORK", w + 4, 32)
+  b.loop:SetPoint("CENTER", 0, 0)
+  function b.Circle(on) b.loop:SetShown(on) end
   return b
 end
 
 -- A tick box with a line of text. The whole line can be clicked.
 function SP.Check(parent, x, y, w, size, click)
   local b = CreateFrame("Button", nil, parent)
-  b:SetSize(w, 22)
+  b:SetSize(w, 21)
   b:SetPoint("TOPLEFT", x, y)
-  b.box = SP.Put(b, "check_off", "ARTWORK", 22)
+  b.box = SP.Put(b, "box", "ARTWORK", 20)
   b.box:SetPoint("TOPLEFT", 0, 0)
-  b.text = SP.Text(b, 28, -(22 - size) / 2, w - 28, size, SP.INK)
+  b.text = SP.Text(b, 26, -(20 - size) / 2, w - 26, size, SP.INK)
   b.text:SetWordWrap(false)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints()
-  hl:SetColorTexture(0.55, 0.35, 0.1, 0.14)
+  hl:SetColorTexture(1, 0.85, 0.3, 0.22)
   b:SetScript("OnClick", click)
-  function b.Tick(on) SP.Art(b.box, on and "check_on" or "check_off") end
+  function b.Tick(on) SP.Art(b.box, on and "tick" or "box") end
   return b
 end

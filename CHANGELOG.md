@@ -1,5 +1,24 @@
 # Same Page - Changelog
 
+## v1.0.6
+
+**Release name:** Same Page v1.0.6
+
+### New
+
+- A look of its own, taken from the name. The window is now one sheet of paper that your whole party writes on. You fill in your own note, clipped to the side, and it becomes your line on the page.
+- Everyone writes in their own ink, and your choices are circled by hand.
+- A stamp shows where you stand: "All agreed" when everyone is on the same page, or "Talk first" when something needs settling.
+- New minimap button: a pinned page with one line of ink for each player.
+
+### Changed
+
+- The send button now says "Add to the page", or "Update my line" once you've answered.
+
+### Please note
+
+- This version has new picture files and fonts. Close WoW completely and start it again after updating. A /reload is not enough.
+
 ## v1.0.5
 
 **Release name:** Same Page v1.0.5
