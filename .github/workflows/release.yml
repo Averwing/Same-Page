@@ -54,6 +54,10 @@ jobs:
           skip_invalid: "true" # keeps the spaces in the release name
         run: |
           git clone -q --depth 1 --branch v2 https://github.com/BigWigsMods/packager "$RUNNER_TEMP/packager"
+          # CurseForge gets only the notes for this version, not the whole history
+          awk -v h="## $TAG" '$0 == h { on = 1; print; next } /^## / { on = 0 } on' CHANGELOG.md > .release-notes.md
+          [ "$(grep -c '^## ' .release-notes.md)" = 1 ] && [ "$(grep -c '[^[:space:]]' .release-notes.md)" -gt 2 ] ||
+            { echo "::error::Could not find the notes for $TAG in CHANGELOG.md"; exit 1; }
           git tag "$TAG"
           # the packager uploads only for tags, so tell it which one this is
           GITHUB_REF="refs/tags/$TAG" GITHUB_REF_NAME="$TAG" \
