@@ -1,5 +1,18 @@
 # Same Page - Changelog
 
+## v1.1.3
+
+**Release name:** Same Page v1.1.3
+
+### New
+
+- A mascot for every dungeon and raid. All 37 have their own, each with its own name and something to say, such as Squawkbeard the parrot in the Deadmines and Coregi the lava corgi in Molten Core.
+- Your mascot stands below your note. It changes when you enter a dungeon or raid, or type its name in the window. Short names such as BRD and ZG work too.
+
+### Please note
+
+- This version has a new picture file. Close WoW completely and start it again after updating. A /reload is not enough.
+
 ## v1.1.2
 
 **Release name:** Same Page v1.1.2

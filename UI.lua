@@ -250,6 +250,10 @@ local function Build()
   f.dungeon:SetScript("OnEnterPressed", f.dungeon.ClearFocus)
   f.dungeon:SetScript("OnEscapePressed", f.dungeon.ClearFocus)
 
+  Handle(4, -486, 304, 88)
+  SP.BuildMascot(f)
+  f.dungeon:SetScript("OnTextChanged", function() SP.ShowMascot(f) end) -- it changes as you type
+
   -- Each player is a stop on the trail
   f.people, f.whoPage = {}, 1
   for i = 1, 5 do
@@ -297,6 +301,8 @@ function SP.Refresh()
   elseif f.dungeon:GetText() == "" and SP.InInstance() and not f.dungeon:HasFocus() then
     f.dungeon:SetText(SP.Clean((GetInstanceInfo()), 40))
   end
+
+  SP.ShowMascot(f)
 
   local quests = SP.MyQuests()
   local pages = math.max(1, math.ceil(#quests / QROWS))
