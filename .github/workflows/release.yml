@@ -1,13 +1,17 @@
-# Sends a new version to CurseForge. It runs only when a version tag such as v1.0.1 is added.
+# Sends a new version to CurseForge.
+# It runs when main changes, and uploads only if SamePage.toc has a version that was not released before.
+# So: only put a new version on main when it should go out to players.
 name: Release
 
 on:
   push:
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+"
+    branches: [main]
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
 
 jobs:
   release:
@@ -17,13 +21,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check the setup
+      - name: Check the version
+        id: check
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
         run: |
-          version=$(sed -n 's/^## Version: *//p' SamePage.toc | tr -d '\r')
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME but SamePage.toc says $version"; exit 1
+          version=$(sed -n 's/^## Version: *//p' SamePage.toc | tr -d '\r ')
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::SamePage.toc has no proper version number"; exit 1
+          fi
+          if [ -n "$(git tag -l "v$version")" ]; then
+            echo "v$version was already released. Nothing to do."
+            echo "tag=" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! grep -q "^## v$version\b" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no notes for v$version"; exit 1
           fi
           if ! grep -q '^## X-Curse-Project-ID: *[0-9]' SamePage.toc; then
             echo "::error::SamePage.toc has no CurseForge project ID"; exit 1
@@ -31,11 +43,23 @@ jobs:
           if [ -z "$CF_API_KEY" ]; then
             echo "::error::The CF_API_KEY secret is missing"; exit 1
           fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
-      - uses: BigWigsMods/packager@v2
-        with:
-          # List for WoW Forever only. The zip is always named SamePage.zip.
-          args: -g forever -n "{package-name}:"
+      - name: Upload to CurseForge
+        if: steps.check.outputs.tag != ''
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
-          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.check.outputs.tag }}
+          skip_invalid: "true" # keeps the spaces in the release name
+        run: |
+          git clone -q --depth 1 --branch v2 https://github.com/BigWigsMods/packager "$RUNNER_TEMP/packager"
+          git tag "$TAG"
+          # the packager uploads only for tags, so tell it which one this is
+          GITHUB_REF="refs/tags/$TAG" GITHUB_REF_NAME="$TAG" \
+            bash "$RUNNER_TEMP/packager/release.sh" -g forever -n "{package-name}:Same Page {project-version}"
+
+      - name: Remember that it was released
+        if: steps.check.outputs.tag != ''
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: git push origin "refs/tags/$TAG"
