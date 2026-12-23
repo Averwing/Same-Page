@@ -3,7 +3,8 @@ local _, SP = ...
 
 SP.MAX_QUESTS = 5
 SP.TIMES = { 30, 60, 90, 120, 0 } -- minutes; 0 = no limit
-SP.ASK_TAG = "Same Page:"
+SP.ASK_TAG = "Same Page add-on:"
+SP.OLD_TAG = "Same Page:" -- used up to v1.0.8
 SP.round = nil    -- { id, dungeon, asked }
 SP.answers = {}   -- [guid] = { time, style, first, quests = { {id,title} }, at, viaChat }
 SP.draft = { quests = {} }
@@ -31,6 +32,7 @@ end
 
 function SP.Names(list)
   if #list <= 1 then return list[1] or "" end
+  if #list > 5 then return ("%s, %s, %s and %d more"):format(list[1], list[2], list[3], #list - 3) end -- raids
   return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
 end
 

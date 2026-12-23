@@ -1,9 +1,9 @@
--- Comm.lua: party messages, chat replies, roster and the time reminder.
+-- Comm.lua: party and raid messages, chat replies, roster and the time reminder.
 local ADDON, SP = ...
 local PREFIX, SEP = "SamePage", "\t"
 local queue, sending, warned = {}, false, false
 local held, lastRoster = false, nil
-local lastReply, replyPending = -100, false
+local lastReply, replyPending, lastRound = -100, false, -100
 
 local function Say(msg) print("|cff66ccffSame Page|r: " .. msg) end
 SP.Say = Say
@@ -12,19 +12,34 @@ function SP.InInstance() return (IsInInstance()) and true or false end
 
 local function Secret(v) return issecretvalue and issecretvalue(v) or false end
 
-function SP.Roster()
+-- Groups the game puts together itself talk in instance chat.
+local function Channel()
+  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+  return IsInRaid() and "RAID" or "PARTY"
+end
+function SP.ChatName()
+  local c = Channel()
+  return c == "RAID" and "raid chat" or c == "INSTANCE_CHAT" and "instance chat" or "party chat"
+end
+
+function SP.Units() -- everyone else in the group; in a raid this includes you
+  local out, raid = {}, IsInRaid()
+  for i = 1, raid and GetNumGroupMembers() or 4 do
+    local u = (raid and "raid" or "party") .. i
+    if UnitExists(u) then out[#out + 1] = u end
+  end
+  return out
+end
+
+function SP.Roster() -- you come first
   if SP.demo then return SP.demo end
-  local out = { { guid = UnitGUID("player"), name = UnitName("player") } }
-  if not IsInRaid() then
-    for i = 1, 4 do
-      local u = "party" .. i
-      if UnitExists(u) then
-        local g, n = UnitGUID(u), UnitName(u)
-        -- The game can hide who is who for a moment, so use the last list we could read.
-        if Secret(g) or Secret(n) then return lastRoster or out end
-        if g then out[#out + 1] = { guid = g, name = n or "?" } end
-      end
-    end
+  local me = UnitGUID("player")
+  local out = { { guid = me, name = UnitName("player") } }
+  for _, u in ipairs(SP.Units()) do
+    local g, n = UnitGUID(u), UnitName(u)
+    -- The game can hide who is who for a moment, so use the last list we could read.
+    if Secret(g) or Secret(n) then return lastRoster or out end
+    if g and g ~= me then out[#out + 1] = { guid = g, name = n or "?" } end
   end
   lastRoster = out
   return out
@@ -35,11 +50,11 @@ local function InRoster(guid)
   return false
 end
 
-function SP.CanSend() return not SP.demo and IsInGroup() and not IsInRaid() end
+function SP.CanSend() return not SP.demo and IsInGroup() end
 local function Locked() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false end
--- Party chat works inside dungeons too, except while the game locks chat (boss fights).
+-- Group chat works inside dungeons and raids too, except while the game locks chat (boss fights).
 function SP.CanChat()
-  if not SP.CanSend() then return false, "join a party first." end
+  if not SP.CanSend() then return false, "join a party or raid first." end
   if Locked() then return false, "the game blocks addon chat during this fight. Press it again afterwards." end
   return true
 end
@@ -50,7 +65,7 @@ local function Pump()
   if not msg then sending = false; return end
   if not SP.CanSend() then wipe(queue); sending = false; return end
   sending = true
-  local res = Locked() and 11 or C_ChatInfo.SendAddonMessage(PREFIX, msg, "PARTY")
+  local res = Locked() and 11 or C_ChatInfo.SendAddonMessage(PREFIX, msg, Channel())
   if res == 11 then
     if not held then
       held = true
@@ -141,6 +156,14 @@ local function UseRound(id)
   return true
 end
 
+-- Answers can arrive in bursts in a raid, so redraw once for all of them.
+local refreshing = false
+local function RefreshSoon()
+  if refreshing then return end
+  refreshing = true
+  C_Timer.After(0.2, function() refreshing = false; SP.Refresh() end)
+end
+
 local STYLES = { full = true, quick = true, any = true }
 function SP.OnMessage(msg)
   local f = {}
@@ -153,16 +176,21 @@ function SP.OnMessage(msg)
     -- One reply covers everyone who asked before it goes out. Later askers get their own.
     if SP.round and not replyPending then
       replyPending = true
-      local wait = math.max(0.5 + math.random() * 2, lastReply + 5 - GetTime())
+      -- In a raid, spread the replies out and let one player announce the check for everyone.
+      local raid, asked = IsInRaid(), GetTime()
+      local wait = math.max(0.5 + math.random() * (raid and 8 or 2), lastReply + (raid and 15 or 5) - asked)
       C_Timer.After(wait, function()
         replyPending, lastReply = false, GetTime()
-        if SP.round then SendRound(); SendMine() end
+        if not SP.round then return end
+        if not raid or lastRound < asked then SendRound() end
+        SendMine()
       end)
     end
     return
   end
   if not UseRound(f[2]) then return end
   if kind == "S" then
+    lastRound = GetTime()
     if f[4] and f[4] ~= "" then SP.round.dungeon = SP.Clean(f[4], 40) end
   elseif kind == "A" then
     local t = tonumber(f[4])
@@ -182,12 +210,12 @@ function SP.OnMessage(msg)
       a.quests[i] = { id = tonumber(f[5]) or 0, title = title }
     end
   end
-  SP.Refresh()
+  RefreshSoon()
 end
 
-local function PartyChat(text)
-  if C_ChatInfo and C_ChatInfo.SendChatMessage then C_ChatInfo.SendChatMessage(text, "PARTY")
-  else SendChatMessage(text, "PARTY") end
+local function GroupChat(text)
+  if C_ChatInfo and C_ChatInfo.SendChatMessage then C_ChatInfo.SendChatMessage(text, Channel())
+  else SendChatMessage(text, Channel()) end
 end
 
 function SP.AskInChat(dungeon)
@@ -195,12 +223,12 @@ function SP.AskInChat(dungeon)
   if not ok then Say(why); return end
   if not SP.round then SP.NewRound(dungeon) end
   SP.round.asked = true
-  PartyChat(SP.ASK_TAG .. ' how long do you have, and full or quick run? Reply like "45 full" or "60 quick new" (new = first time). Add "need <quest>" for a quest.')
+  GroupChat(SP.ASK_TAG .. ' how long do you have, and full or quick run? Reply like "45 full" or "60 quick new" (new = first time). Add "need <quest>" for a quest.')
 end
 
 function SP.SummaryLines()
   local r = SP.Compare(SP.Roster(), SP.answers)
-  local lines = { "Same Page result: " .. SP.Verdict(r) }
+  local lines = { "Same Page add-on result: " .. SP.Verdict(r) }
   for _, c in ipairs(r.clashes) do lines[#lines + 1] = "- " .. c end
   for _, n in ipairs(r.notes) do lines[#lines + 1] = "- " .. n end
   if #r.quests > 0 then
@@ -218,14 +246,14 @@ function SP.ShareResult()
   if not ok then Say(why); return end
   if not SP.round then Say("nobody has answered yet."); return end
   for i, l in ipairs(SP.SummaryLines()) do
-    C_Timer.After((i - 1) * 0.4, function() if SP.CanChat() then PartyChat(l) end end)
+    C_Timer.After((i - 1) * 0.4, function() if SP.CanChat() then GroupChat(l) end end)
   end
 end
 
-local function OnPartyChat(text, guid)
-  if IsInRaid() or not SP.round then return end
+local function OnGroupChat(text, guid)
+  if not SP.round then return end
   if Secret(text) or Secret(guid) then return end -- the game hides chat during boss fights
-  if text:sub(1, #SP.ASK_TAG) == SP.ASK_TAG then SP.round.asked = true; return end
+  if text:sub(1, #SP.ASK_TAG) == SP.ASK_TAG or text:sub(1, #SP.OLD_TAG) == SP.OLD_TAG then SP.round.asked = true; return end
   if not SP.round.asked or not guid or guid == UnitGUID("player") or not InRoster(guid) then return end
   local old = SP.answers[guid]
   if old and not old.viaChat then return end
@@ -239,7 +267,7 @@ local function OnPartyChat(text, guid)
   end
   a.viaChat, a.at = true, a.at or GetTime()
   SP.answers[guid] = a
-  SP.Refresh()
+  RefreshSoon()
 end
 
 -- Runs only on this computer, so it still works inside the dungeon.
@@ -269,11 +297,11 @@ function SP.Reset()
   SP.Refresh()
 end
 
--- Opens the window the first time your party goes into a dungeon, and not again for that dungeon
+-- Opens the window the first time your group goes into a dungeon or raid, and not again for that dungeon
 -- while you stay in the group. SamePageDB.run remembers this through deaths, relogs and /reload.
 local function OnEnterDungeon()
   local name, kind = GetInstanceInfo()
-  if kind ~= "party" or not name or name == "" or not SP.CanSend() then return end
+  if kind ~= "party" and kind ~= "raid" or not name or name == "" or not SP.CanSend() then return end
   if SamePageDB.run.places[name] then return end
   SamePageDB.run.places[name] = true
   wipe(SP.shared)
@@ -288,7 +316,8 @@ end
 local wasGrouped, groupSize, questTimer = false, 0, false
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
-  "CHAT_MSG_ADDON", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "PLAYER_REGEN_ENABLED",
+  "CHAT_MSG_ADDON", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
+  "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "PLAYER_REGEN_ENABLED",
   "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "PLAYER_LOGOUT" }) do
   ev:RegisterEvent(e)
 end
@@ -310,9 +339,11 @@ ev:SetScript("OnEvent", function(_, e, ...)
     if SP.demo then return end
     local prefix, msg, channel = ...
     if Secret(prefix) or Secret(msg) or Secret(channel) then return end
-    if prefix == PREFIX and channel == "PARTY" then SP.OnMessage(msg) end
-  elseif e == "CHAT_MSG_PARTY" or e == "CHAT_MSG_PARTY_LEADER" then
-    if not SP.demo then OnPartyChat((...), (select(12, ...))) end
+    if prefix == PREFIX and (channel == "PARTY" or channel == "RAID" or channel == "INSTANCE_CHAT") then
+      SP.OnMessage(msg)
+    end
+  elseif e:find("^CHAT_MSG_") then
+    if not SP.demo then OnGroupChat((...), (select(12, ...))) end
   elseif e == "PLAYER_REGEN_ENABLED" then
     if SP.popupPending then SP.popupPending = nil; SP.Popup() end
   elseif e == "PLAYER_LOGOUT" then -- also fires on /reload
@@ -333,7 +364,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
     local size = GetNumGroupMembers()
     if size > groupSize then wipe(SP.shared) end -- someone new may need the quests
     groupSize = size
-    local grouped = IsInGroup() and not IsInRaid()
+    local grouped = IsInGroup()
     if grouped and (not wasGrouped or e == "PLAYER_ENTERING_WORLD") then
       if SP.demo then SP.Reset() end
       Send("H", UnitGUID("player")) -- ask for any check already under way

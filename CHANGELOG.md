@@ -1,5 +1,25 @@
 # Same Page - Changelog
 
+## v1.0.9
+
+**Release name:** Same Page v1.0.9
+
+### New
+
+- Works in raids. Same Page now works in raid groups of up to 40, including pick-up raids. It asks, reads replies and shares results in raid chat, and opens by itself the first time your raid goes in.
+- Raid list on the map. Players are shown five at a time, with the ones who have answered first. Use the arrows or your mouse wheel to see the rest.
+- Raid quests are marked [Raid] and can be shared like dungeon quests.
+- Raid demo. Type /samepage demo raid while not in a group to see it with a made-up raid.
+
+### Changed
+
+- Chat messages now start with "Same Page add-on", so people know the question comes from an add-on.
+- Long lists of names are shortened, such as "Aria, Bren, Cora and 12 more".
+
+### Good to know
+
+- Everyone using the add-on in your group should update. Older versions don't work in raids and won't pick up chat replies to the new message.
+
 ## v1.0.8
 
 **Release name:** Same Page v1.0.8
