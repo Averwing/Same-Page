@@ -1,4 +1,4 @@
-# One-time job: tags v1.0.0 to v1.0.8 and makes a GitHub release for each. It does not touch CurseForge.
+# One-time job: tags v1.0.9 to v1.1.2 and makes a GitHub release for each. It does not touch CurseForge.
 name: Make releases
 on:
   push:
@@ -30,17 +30,12 @@ jobs:
             files=$(git ls-tree --name-only "$commit" | grep -E '\.(lua|toc)$|^(CHANGELOG\.md|README\.txt|Textures|Fonts)$')
             git archive --format=zip --prefix=SamePage/ -o "$out/SamePage.zip" "$commit" $files
             python3 .github/scripts/notes.py "$tag" > "$out/notes.md"
-            latest=false; [ "$tag" = v1.0.8 ] && latest=true
+            latest=false; [ "$tag" = v1.1.2 ] && latest=true
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" "$out/SamePage.zip" --verify-tag --title "Same Page $tag" --notes-file "$out/notes.md" --latest=$latest
             sleep 2
           done <<'LIST'
-          v1.0.0 5b33eec25f91e5ca821b3bfda1c5378434b5c543
-          v1.0.1 d88ab6b1765321f016229cba1c62d734056fda35
-          v1.0.2 6c2dc8430ec72fd3df3c5a8539325f6d252f43c3
-          v1.0.3 2c3a06473408eb9201cc9c242c3841f10f2ecdbf
-          v1.0.4 971430efab1c01e3100dbb7b3630e39ec5c84e15
-          v1.0.5 b9ff65abbdb56c67e9afc50e630ed7b0d686bcf8
-          v1.0.6 5d598433f0591bf30b7cf1afbec799feb91caa37
-          v1.0.7 312978feaa6dbe05c3b38ebaf541fe798f1d7d7b
-          v1.0.8 4b769d79537eb594d3cf1ddee969f3320cc6ab4c
+          v1.0.9 5141d56d5d42c69d58d3bba1551dd55060476a38
+          v1.1.0 2589d2710250550b17cdf61f4044a7009e5306dd
+          v1.1.1 f6bf6da43fc391fabfdc217f0f3b5a3a5b25b80c
+          v1.1.2 f1acd8405d9e13cfc799a52d9a3fb3052f199b0d
           LIST
