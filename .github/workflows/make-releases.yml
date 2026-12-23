@@ -35,12 +35,12 @@ jobs:
             sleep 2
           done <<'LIST'
           v1.0.0 5b33eec25f91e5ca821b3bfda1c5378434b5c543
-          v1.0.1 d8924cb92a30ec1714e90fbd432e4244f307a641
-          v1.0.2 2e842a0c1637ce1ea7b1983647d69a8853db7cdc
-          v1.0.3 d85f6029c7810bfdf3f10a33e76ad5cd14831493
-          v1.0.4 6a7451e081ec18cdbf85dd220f197241440d7ac8
-          v1.0.5 1e4095d469f7120c420fc3a41f2033a8d984e3be
-          v1.0.6 bccc516d4287b4df30b7dd43272539df7de456f0
+          v1.0.1 d88ab6b1765321f016229cba1c62d734056fda35
+          v1.0.2 6c2dc8430ec72fd3df3c5a8539325f6d252f43c3
+          v1.0.3 2c3a06473408eb9201cc9c242c3841f10f2ecdbf
+          v1.0.4 971430efab1c01e3100dbb7b3630e39ec5c84e15
+          v1.0.5 b9ff65abbdb56c67e9afc50e630ed7b0d686bcf8
+          v1.0.6 5d598433f0591bf30b7cf1afbec799feb91caa37
           v1.0.7 312978feaa6dbe05c3b38ebaf541fe798f1d7d7b
           v1.0.8 4b769d79537eb594d3cf1ddee969f3320cc6ab4c
           LIST
