@@ -244,7 +244,6 @@ function SP.ShareResult()
   if SP.demo then for _, l in ipairs(SP.SummaryLines()) do Say(l) end; return end
   local ok, why = SP.CanChat()
   if not ok then Say(why); return end
-  if not SP.round then Say("nobody has answered yet."); return end
   for i, l in ipairs(SP.SummaryLines()) do
     C_Timer.After((i - 1) * 0.4, function() if SP.CanChat() then GroupChat(l) end end)
   end

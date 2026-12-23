@@ -1,4 +1,4 @@
-SAME PAGE v1.0.9 for World of Warcraft: Forever 1.60.1
+SAME PAGE v1.0.10 for World of Warcraft: Forever 1.60.1
 
 INSTALL
 1. Close the game.

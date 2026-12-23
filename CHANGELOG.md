@@ -1,5 +1,19 @@
 # Same Page - Changelog
 
+## v1.0.10
+
+**Release name:** Same Page v1.0.10
+
+### Changed
+
+- Share dungeon quests before you go in. If you haven't typed a dungeon name, the button offers all your dungeon and raid quests.
+- Share result now works before anyone has answered, if the group's quests are already on the map.
+- When there's nothing to share, the buttons say why instead of only being greyed out.
+
+### Fixed
+
+- Buttons and choices now use the map lettering, like the rest of the window.
+
 ## v1.0.9
 
 **Release name:** Same Page v1.0.9

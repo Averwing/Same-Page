@@ -67,10 +67,20 @@ local function EveryoneHas(id)
 end
 
 -- Your quests for this dungeon or raid, and any others you ticked.
+-- Outside, with no name typed or one that fits no quest, it is all your dungeon and raid quests.
 local function RunQuests()
-  local ticked = {}
+  local ticked, mine, all = {}, SP.MyQuests(), {}
   for _, q in ipairs(SP.draft.quests) do ticked[q.id] = true end
-  return SP.ForDungeon(SP.MyQuests(), SP.DungeonName(), SamePageDB.zone, ticked)
+  local name = SP.DungeonName()
+  if SP.InInstance() then return SP.ForDungeon(mine, name, SamePageDB.zone, ticked) end
+  if name ~= "" then
+    for _, q in ipairs(SP.ForDungeon(mine, name, "", {})) do all[#all + 1] = q end
+    if #all > 0 then return SP.ForDungeon(mine, name, SamePageDB.zone, ticked) end
+  end
+  for _, q in ipairs(mine) do
+    if q.dungeon or ticked[q.id] then all[#all + 1] = q end
+  end
+  return all
 end
 
 -- [guid] = which of those quests each player has too. The game can't list a player's quests,
@@ -97,7 +107,7 @@ end
 -- Quests for this dungeon that can still be offered to someone in the group.
 function SP.QuestsToShare()
   local out = {}
-  if SP.demo or not IsInGroup() or SP.DungeonName() == "" then return out end
+  if SP.demo or not IsInGroup() then return out end
   for _, q in ipairs(RunQuests()) do
     if not SP.shared[q.id] and C_QuestLog.IsPushableQuest(q.id) and not EveryoneHas(q.id) then
       out[#out + 1] = q
@@ -109,14 +119,13 @@ end
 -- The game allows one shared quest per click or typed command, so each press offers the next one.
 function SP.ShareNextQuest()
   if not IsInGroup() then SP.Say("join a party or raid to share quests."); return end
-  if SP.DungeonName() == "" then SP.Say("type the dungeon or raid name first, or go inside."); return end
   local list = SP.QuestsToShare()
   if #list == 0 and next(SP.shared) then
     wipe(SP.shared) -- pressed again after the last one: start over
     list = SP.QuestsToShare()
   end
   local q = list[1]
-  if not q then SP.Say("no quests to share for " .. SP.DungeonName() .. "."); return end
+  if not q then SP.Say("no quests to share right now."); return end
   local index = C_QuestLog.GetLogIndexForQuestID(q.id)
   if not index then return end
   SP.shared[q.id] = true
@@ -360,11 +369,13 @@ function SP.Refresh()
   end
   local place = SP.InRaid() and "raid" or "dungeon"
   f.place:SetText(place == "raid" and "Raid:" or "Dungeon:")
-  f.share:SetText("Share result in " .. SP.ChatName())
-  f.share.Enable2(SP.round ~= nil)
+  local some = #r.quests > 0 or #r.waiting < #roster
+  f.share:SetText(not IsInGroup() and not SP.demo and "Join a group to share the result"
+    or some and "Share result in " .. SP.ChatName() or "No answers to share yet")
+  f.share.Enable2(some and (IsInGroup() or SP.demo ~= nil))
   local left = #SP.QuestsToShare()
   f.shareQuests.Enable2(left > 0 or next(SP.shared) ~= nil)
-  f.shareQuests:SetText(left > 0 and ("Share next %s quest (%d left)"):format(place, left)
+  f.shareQuests:SetText(not IsInGroup() and "Join a group to share quests" or left > 0 and ("Share next %s quest (%d left)"):format(place, left)
     or ((next(SP.shared) and "Share %s quests again" or "No %s quests to share"):format(place)))
 end
 
