@@ -92,7 +92,7 @@ local function Send(...)
   if not SP.CanSend() then return end
   -- Newer answers replace older ones still waiting to go out.
   local kind = ...
-  if kind ~= "Q" then
+  if kind ~= "Q" and kind ~= "B" then
     for i = #queue, 1, -1 do
       local k = queue[i]:sub(1, 1)
       if k == kind or (kind == "A" and k == "Q") then table.remove(queue, i) end
@@ -101,6 +101,7 @@ local function Send(...)
   queue[#queue + 1] = table.concat({ ... }, SEP)
   if not sending then Pump() end
 end
+SP.Send = Send
 
 local function SendRound()
   Send("S", SP.round.id, UnitGUID("player"), SP.round.dungeon)
@@ -178,15 +179,17 @@ function SP.OnMessage(msg)
   local guid = kind == "H" and f[2] or f[3]
   if not guid or guid == UnitGUID("player") or not InRoster(guid) then return end
 
+  if kind == "B" then SP.OnBreak(f); return end
   if kind == "H" then
     -- One reply covers everyone who asked before it goes out. Later askers get their own.
-    if SP.round and not replyPending then
+    if (SP.round or SP.brk) and not replyPending then
       replyPending = true
       -- In a raid, spread the replies out and let one player announce the check for everyone.
       local raid, asked = IsInRaid(), GetTime()
       local wait = math.max(0.5 + math.random() * (raid and 8 or 2), lastReply + (raid and 15 or 5) - asked)
       C_Timer.After(wait, function()
         replyPending, lastReply = false, GetTime()
+        SP.BreakHello()
         if not SP.round then return end
         if not raid or lastRound < asked then SendRound() end
         SendMine()
@@ -223,6 +226,7 @@ local function GroupChat(text)
   if C_ChatInfo and C_ChatInfo.SendChatMessage then C_ChatInfo.SendChatMessage(text, Channel())
   else SendChatMessage(text, Channel()) end
 end
+SP.GroupChat = GroupChat
 
 local PICK = " full clear or quick run? Just type 1 = full, 2 = quick, 3 = either."
 local function PicksOpen() SP.round.asked, SP.round.picksUntil = true, GetTime() + 600 end
@@ -274,8 +278,9 @@ function SP.ShareResult()
 end
 
 local function OnGroupChat(text, guid)
-  if not SP.round then return end
   if Secret(text) or Secret(guid) then return end -- the game hides chat during boss fights
+  SP.BreakChat(text, guid)
+  if not SP.round then return end
   if text:sub(1, #SP.ASK_TAG) == SP.ASK_TAG or text:sub(1, #SP.OLD_TAG) == SP.OLD_TAG then
     SP.round.asked = true
     if text:find("1 = full", 1, true) then PicksOpen() end
@@ -316,6 +321,7 @@ function SP.CheckReminder()
 end
 
 function SP.Reset()
+  SP.ResetBreak()
   SP.round, SP.reminded, SP.demo = nil, nil, nil
   SamePageDB.run = { places = {} }
   wipe(SP.shared)
@@ -377,6 +383,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
     if not SP.demo then OnGroupChat((...), (select(12, ...))) end
   elseif e == "PLAYER_REGEN_ENABLED" then
     if SP.popupPending then SP.popupPending = nil; SP.Popup() end
+    SP.BreakAfterCombat()
   elseif e == "PLAYER_LOGOUT" then -- also fires on /reload
     SamePageDB.run.at = GetServerTime()
   elseif e == "ZONE_CHANGED_NEW_AREA" then
@@ -403,6 +410,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
       SP.Reset()
     end
     wasGrouped = grouped
+    SP.CheckBreak() -- the one we were waiting for may have left
     SP.Refresh()
   end
 end)

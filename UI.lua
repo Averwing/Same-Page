@@ -278,7 +278,8 @@ local function Build()
   f.detail = SP.Text(f, 380, -308, 396, 14, SP.INK)
   f.detail:SetSpacing(4)
   f.shareQuests = SP.Button(f, 340, -470, 436, 32, "", SP.ShareNextQuest, "ink", 17)
-  f.share = SP.Button(f, 340, -504, 436, 28, "", SP.ShareResult)
+  f.share = SP.Button(f, 340, -504, 290, 28, "", SP.ShareResult)
+  f.rest = SP.Button(f, 636, -504, 140, 28, "Take a break", function() SP.ShowBreak() end)
 end
 
 local function Short(s) return #s > 32 and SP.Clean(s, 30) .. "..." or s end
@@ -395,6 +396,8 @@ function SP.Refresh()
   f.share:SetText(not IsInGroup() and not SP.demo and "Join a group to share the result"
     or some and "Share result in " .. SP.ChatName() or "No answers to share yet")
   f.share.Enable2(some and (IsInGroup() or SP.demo ~= nil))
+  f.rest:SetText(SP.brk and "Show the break" or "Take a break")
+  f.rest.Enable2(IsInGroup() or SP.demo ~= nil)
   local toShare, n = SP.QuestsToShare(), SharedCount()
   local left = #toShare
   f.shareQuests.Enable2(left > 0 or next(SP.shared) ~= nil)
@@ -460,9 +463,13 @@ SlashCmdList.SAMEPAGE = function(msg)
   if msg == "demo" then SP.Demo()
   elseif msg == "demo raid" then SP.Demo(true)
   elseif msg == "quests" then SP.ShareNextQuest()
+  elseif msg == "back" then SP.ImBack(true)
+  elseif msg:find("^break") then
+    local m = tonumber(msg:match("^break%s+(%d+)$"))
+    SP.ShowBreak(m and math.max(1, math.min(60, m)))
   elseif msg == "popup" then
     SP.TogglePopup()
   elseif msg == "minimap" then SP.ToggleMinimap()
-  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage demo or /samepage demo raid shows an example. /samepage popup turns auto-open on or off. /samepage minimap hides or shows the minimap button.")
+  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage break suggests a break. /samepage demo or /samepage demo raid shows an example. /samepage popup turns auto-open on or off. /samepage minimap hides or shows the minimap button.")
   else SamePage_Toggle() end
 end

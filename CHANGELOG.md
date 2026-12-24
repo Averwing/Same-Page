@@ -1,5 +1,25 @@
 # Same Page - Changelog
 
+## v1.1.5
+
+**Release name:** Same Page v1.1.5
+
+### New
+
+- Halftime. Press Take a break and pick 3, 5, 10 or 15 minutes. When everyone says yes, your group shares one countdown and sees who's back and who's still away.
+- Works with players who don't have the add-on. They type "yes" or "no" in chat, then "back" when they return.
+- Works in raids too. If not everyone answers, the player who asked can press Start now.
+- New commands: /samepage break, /samepage break 5 and /samepage back.
+
+### Good to know
+
+- You can't ask for a break in the middle of a fight, and the card waits until combat ends before it opens.
+- To try it alone, type /samepage demo and press Take a break.
+
+### Please note
+
+- This version has new files. Close WoW completely and start it again after updating. A /reload is not enough.
+
 ## v1.1.4
 
 **Release name:** Same Page v1.1.4
