@@ -215,8 +215,10 @@ local function Build()
   f.ask = SP.Button(f, 26, -438, 143, 30, "Ask in chat", function() SP.AskInChat(f.dungeon:GetText()) end)
   f.ask:SetScript("OnEnter", function(b)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
-    GameTooltip:SetText("Ask in chat")
-    GameTooltip:AddLine("For players without the addon. It asks the question in " .. SP.ChatName() .. ", and their replies are written on the page.", 1, 1, 1, true)
+    local again = SP.round and SP.round.asked
+    GameTooltip:SetText(again and "Ask again" or "Ask in chat")
+    GameTooltip:AddLine(again and "Asks again in " .. SP.ChatName() .. ", by name, but only the players who haven't answered."
+      or "For players without the addon. It asks the question in " .. SP.ChatName() .. ". They just type 1, 2 or 3, and it's written on the page.", 1, 1, 1, true)
     GameTooltip:Show()
   end)
   f.ask:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -303,6 +305,7 @@ function SP.Refresh()
   end
 
   SP.ShowMascot(f)
+  f.ask:SetText(SP.round and SP.round.asked and "Ask again" or "Ask in chat")
 
   local quests = SP.MyQuests()
   local pages = math.max(1, math.ceil(#quests / QROWS))
@@ -364,10 +367,11 @@ function SP.Refresh()
     else
       SP.Art(row.icon, "yes")
       local n = #SP.QuestsOf(a, seen[p.guid])
-      row.info:SetText(SP.TimeText(a.time) .. "  -  " .. SP.StyleText(a.style)
+      -- someone who only typed 1, 2 or 3 gave no time, so leave it out
+      row.info:SetText((a.time and SP.TimeText(a.time) or "") .. (a.time and a.style and "  -  " or "") .. (a.style and SP.StyleText(a.style) or "")
         -- no quests found for someone who answered in chat only means we don't know
         .. ((n > 0 or not a.viaChat) and "  -  " .. QuestCount(n) or "")
-        .. (a.first and "  -  |cff14335cFirst time|r" or "") .. (a.viaChat and "  (chat)" or ""))
+        .. (a.first and (a.time or a.style) and "  -  " or "") .. (a.first and "|cff14335cFirst time|r" or "") .. (a.viaChat and "  (chat)" or ""))
     end
   end
   local lines = {}

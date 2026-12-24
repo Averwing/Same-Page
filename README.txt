@@ -1,4 +1,4 @@
-SAME PAGE v1.1.3 for World of Warcraft: Forever 1.60.1
+SAME PAGE v1.1.4 for World of Warcraft: Forever 1.60.1
 
 INSTALL
 1. Close the game.
@@ -17,7 +17,10 @@ The window opens by itself the first time your group enters a dungeon or raid. D
 before you go in is still best. Works in parties and raids of up to 40.
 Players without the addon can answer in party or raid chat after you press Ask in chat,
 inside or outside:
-  45 full
-  60 quick new
-  1h 30m either
-  no limit either need The Defias Brotherhood
+  1              full clear
+  2              quick run
+  3              either
+  1, 45 min, new
+  full pls
+They can also add a quest they need: 1 need The Defias Brotherhood
+Press Ask again to ask only the players who haven't answered, by name.

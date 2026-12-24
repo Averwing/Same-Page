@@ -1,5 +1,24 @@
 # Same Page - Changelog
 
+## v1.1.4
+
+**Release name:** Same Page v1.1.4
+
+### New
+
+- Ask again. After you've asked in chat, the button changes to Ask again. It asks only the players who haven't answered, by name.
+
+### Changed
+
+- A simpler question in chat. It now asks one thing, full clear or quick run, and players just type 1, 2 or 3. They can still add their time, that they're new, or a quest.
+- Understands more everyday replies, such as "full pls", "idc", "no rush" and "never been here".
+- Players who don't give a time no longer show a "?" on the map.
+
+### Good to know
+
+- A lone 1, 2 or 3 only counts for 10 minutes after someone asks, so it isn't mixed up with other chat.
+- Everyone using the add-on in your group should update. Older versions don't understand 1, 2 or 3.
+
 ## v1.1.3
 
 **Release name:** Same Page v1.1.3

@@ -224,13 +224,29 @@ local function GroupChat(text)
   else SendChatMessage(text, Channel()) end
 end
 
+local PICK = " full clear or quick run? Just type 1 = full, 2 = quick, 3 = either."
+local function PicksOpen() SP.round.asked, SP.round.picksUntil = true, GetTime() + 600 end
+
+-- Everyone else who hasn't answered yet.
+function SP.Unanswered()
+  local out, me = {}, UnitGUID("player")
+  for _, p in ipairs(SP.Roster()) do
+    if p.guid ~= me and not SP.answers[p.guid] then out[#out + 1] = p.name end
+  end
+  return out
+end
+
 function SP.AskInChat(dungeon)
   local ok, why = SP.CanChat()
   if not ok then Say(why); return end
   if not SP.round then SP.NewRound(dungeon) end
-  SP.round.asked = true
+  local again, left = SP.round.asked, SP.Unanswered()
+  if again and #left == 0 then Say("everyone has answered."); return end
+  PicksOpen()
   SP.Handled()
-  GroupChat(SP.ASK_TAG .. ' how long do you have, and full or quick run? Reply like "45 full" or "60 quick new" (new = first time). Add "need <quest>" for a quest.')
+  if again then GroupChat(SP.Clean(SP.ASK_TAG .. " " .. SP.Names(left) .. "," .. PICK, 250)) -- by name this time
+  else GroupChat(SP.ASK_TAG .. PICK:gsub("^ f", " F") .. ' Short on time or new here? Add that too, like "1, 45 min, new".') end
+  SP.Refresh()
 end
 
 function SP.SummaryLines()
@@ -260,11 +276,15 @@ end
 local function OnGroupChat(text, guid)
   if not SP.round then return end
   if Secret(text) or Secret(guid) then return end -- the game hides chat during boss fights
-  if text:sub(1, #SP.ASK_TAG) == SP.ASK_TAG or text:sub(1, #SP.OLD_TAG) == SP.OLD_TAG then SP.round.asked = true; return end
+  if text:sub(1, #SP.ASK_TAG) == SP.ASK_TAG or text:sub(1, #SP.OLD_TAG) == SP.OLD_TAG then
+    SP.round.asked = true
+    if text:find("1 = full", 1, true) then PicksOpen() end
+    return
+  end
   if not SP.round.asked or not guid or guid == UnitGUID("player") or not InRoster(guid) then return end
   local old = SP.answers[guid]
   if old and not old.viaChat then return end
-  local a = SP.ParseChat(text)
+  local a = SP.ParseChat(text, GetTime() < (SP.round.picksUntil or 0))
   if not a then return end
   if old then
     if not a.time then a.time, a.at = old.time, old.at end

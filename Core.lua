@@ -127,7 +127,7 @@ function SP.Verdict(r)
   return "You're all on the same page!", "ok"
 end
 
--- Reads replies such as "45 full", "1h 30m quick new", "no limit, either, need The Defias Brotherhood".
+-- Reads replies such as "1", "2 45 min", "full pls", "45 full", "1h 30m quick new", "no limit, either, need The Defias Brotherhood".
 -- Every word must be recognised, so ordinary chat is ignored.
 local WORDS = {
   full = "full", clear = "skip", quick = "quick", fast = "quick", run = "skip",
@@ -138,10 +138,24 @@ local WORDS = {
   i = "skip", im = "skip", ["i'm"] = "skip", ive = "skip", ["i've"] = "skip", have = "skip", got = "skip",
   about = "skip", around = "skip", only = "skip", like = "skip", its = "skip", ["it's"] = "skip", my = "skip",
   me = "skip", ["for"] = "skip", here = "skip", ok = "skip", sure = "skip", please = "skip", ["and"] = "skip",
-  fullclear = "full", quickrun = "quick", whatever = "any", anything = "any",
+  fullclear = "full", quickrun = "quick", whatever = "any", anything = "any", idc = "any", idm = "any",
+  ["first-timer"] = "first", firsttimer = "first", timer = "skip", this = "skip", it = "skip", before = "skip",
+  pls = "skip", plz = "skip", lets = "skip", ["let's"] = "skip", go = "skip", going = "skip", ["do"] = "skip", doing = "skip",
+  want = "skip", wanna = "skip", would = "skip", prefer = "skip", vote = "skip", id = "skip", ["i'd"] = "skip", ill = "skip", ["i'll"] = "skip",
+  to = "skip", a = "skip", the = "skip", we = "skip", can = "skip", is = "skip", am = "skip", fine = "skip", good = "skip", with = "skip",
+  works = "skip", just = "skip", think = "skip", yes = "skip", yeah = "skip", yep = "skip", ya = "skip", hi = "skip", hey = "skip", lol = "skip",
+  thanks = "skip", ty = "skip", dungeon = "skip", raid = "skip",
   h = "hour", hr = "hour", hrs = "hour", hour = "hour", hours = "hour",
 }
-function SP.ParseChat(text)
+-- Whole phrases, swapped for one plain word first.
+local PHRASES = { { "do[n']*t care", "any" }, { "do[n']*t mind", "any" }, { "does[n']*t matter", "any" }, { "up to you", "any" }, { "you pick", "any" },
+  { "never been", "new" }, { "never done", "new" }, { "never ran", "new" }, { "down for", "for" }, { "down with", "for" },
+  { "no rush", "no limit" }, { "no hurry", "no limit" }, { "all day", "no limit" }, { "all night", "no limit" } }
+local COUNTING = { left = true, down = true, more = true, to = true, go = true } -- "2 to go" isn't an answer
+local PICKS = { ["1"] = "full", ["2"] = "quick", ["3"] = "any" }
+-- picks: the numbered question was just asked, so a lone 1, 2 or 3 is an answer to it.
+function SP.ParseChat(text, picks)
+  text = text:gsub("\226\128\153", "'")
   local head, need = text, nil
   local s, e = text:lower():find("%f[%a]need%f[%A]")
   if s then head, need = text:sub(1, s - 1), SP.Clean(text:sub(e + 1), 60) end
@@ -153,9 +167,16 @@ function SP.ParseChat(text)
       end
     end)
     :gsub("(%d+h)(%d+)", "%1 %2") -- "1h30" becomes "1h 30"
-    :gsub("[,;%.!]", " , ")       -- punctuation ends a "no"
+    :gsub("[,;%.!%)]", " , ")     -- punctuation ends a "no"
+  for _, p in ipairs(PHRASES) do head = head:gsub(p[1], p[2]) end
   local a, no, hours, mins, noLimit = { quests = {} }, false, nil, nil, false
-  for w in head:gmatch("[^%s%+/]+") do
+  local words, picked = {}, false
+  for w in head:gmatch("[^%s%+/]+") do words[#words + 1] = w end
+  for i, w in ipairs(words) do
+    local after = words[i + 1] or ""
+    if picks and not picked and PICKS[w] and WORDS[after] ~= "hour" and not COUNTING[after] and not after:find("^mi?n?u?t?e?s?$") then
+      picked, w = true, PICKS[w] -- but "1 hour" is a time
+    end
     local n = w:match("^(%d+)m?$") or w:match("^(%d+)mins?$")
     local h = w:match("^(%d+)h$") or w:match("^(%d+)hrs?$")
     local k = WORDS[w]
