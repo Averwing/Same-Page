@@ -365,6 +365,10 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDA
   "PLAYER_LOGOUT" }) do
   ev:RegisterEvent(e)
 end
+-- Looking for Group events; not every client has them.
+for _, e in ipairs({ "LFG_LIST_ACTIVE_ENTRY_UPDATE", "LFG_LIST_APPLICATION_STATUS_UPDATED" }) do
+  pcall(ev.RegisterEvent, ev, e)
+end
 ev:SetScript("OnEvent", function(_, e, ...)
   if e == "ADDON_LOADED" then
     if ... == ADDON then
@@ -389,6 +393,11 @@ ev:SetScript("OnEvent", function(_, e, ...)
     end
   elseif e:find("^CHAT_MSG_") then
     if not SP.demo then OnGroupChat((...), (select(12, ...))) end
+  elseif e == "LFG_LIST_ACTIVE_ENTRY_UPDATE" then
+    SP.NoteListing()
+  elseif e == "LFG_LIST_APPLICATION_STATUS_UPDATED" then
+    local resultID, status = ...
+    if status == "inviteaccepted" then SP.NoteListing(resultID) end
   elseif e == "PLAYER_REGEN_ENABLED" then
     if SP.popupPending then SP.popupPending = nil; SP.Popup() end
     SP.BreakAfterCombat()

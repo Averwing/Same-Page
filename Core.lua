@@ -212,15 +212,45 @@ local function Plain(s)
   return (tostring(s or ""):lower():gsub("[^%w\128-\255 ]", ""):gsub("^the ", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
 
+-- The quest log files both halves of Blackrock Spire under one name, so they are told apart by title.
+local WINGS = {
+  lower = { "Put Her Down", "Bijou's Belongings", "Message to Maxwell", "Maxwell's Mission", "Warlord's Command",
+    "Operative Bijou", "The Pack Mistress", "Kibler's Exotic Pets", "En-Ay-Es-Tee-Why", "Mother's Milk",
+    "Urok Doomhowl", "Seal of Ascension", "The Final Tablets" },
+  upper = { "General Drakkisath's Command", "General Drakkisath's Demise", "Doomrigger's Clasp", "For The Horde!",
+    "The Darkstone Tablet", "Pip Quickwit, At Your Service!", "Finkle Einhorn, At Your Service!",
+    "The Matron Protectorate", "The Demon Forge", "Eye of the Emberseer", "Blackhand's Command", "Egg Freezing",
+    "Egg Collection" },
+}
+local wingOf = {}
+for wing, list in pairs(WINGS) do
+  for _, title in ipairs(list) do wingOf[Plain(title)] = wing end
+end
+
+function SP.IsSpire(name)
+  local n = Plain(name)
+  return n:find("blackrock spire", 1, true) ~= nil or n == "lbrs" or n == "ubrs"
+end
+
+-- "lower", "upper" or nil, from a dungeon name such as "Upper Blackrock Spire" or "LBRS".
+function SP.WingIn(name)
+  local n = Plain(name)
+  if n:find("lower", 1, true) or n:find("lbrs", 1, true) then return "lower" end
+  if n:find("upper", 1, true) or n:find("ubrs", 1, true) then return "upper" end
+end
+
 -- quests: from SP.MyQuests. Keeps the ones for this dungeon: listed under its name in the quest log,
 -- ticked by you, or marked as a dungeon quest in the zone the entrance is in.
-function SP.ForDungeon(quests, dungeon, zone, ticked)
+function SP.ForDungeon(quests, dungeon, zone, ticked, wing)
   local want, out = Plain(dungeon), {}
+  local spire = SP.IsSpire(dungeon)
+  if spire then want, zone = "blackrock spire", "" end -- its entrance zone holds other dungeons' quests
   zone = Plain(zone)
   for _, q in ipairs(quests) do
     local head = Plain(q.header)
     local match = #want >= 4 and #head >= 4 and (head:find(want, 1, true) or want:find(head, 1, true))
-    if match or ticked[q.id] or (q.dungeon and zone ~= "" and head == zone) then out[#out + 1] = q end
+    local other = spire and wing and wingOf[Plain(q.title)] and wingOf[Plain(q.title)] ~= wing
+    if ticked[q.id] or not other and (match or (q.dungeon and zone ~= "" and head == zone)) then out[#out + 1] = q end
   end
   return out
 end

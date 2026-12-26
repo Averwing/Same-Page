@@ -48,11 +48,43 @@ function SP.NoteZone()
   end
 end
 
+-- The dungeon you listed your group for, or joined a group for, in Looking for Group.
+local function ActivityName(ids)
+  local id = ids and ids[1]
+  local info = id and C_LFGList.GetActivityInfoTable(id)
+  local name = info and info.fullName
+  if name and name ~= "" and not (issecretvalue and issecretvalue(name)) then return name end
+end
+
+function SP.NoteListing(resultID)
+  if not (C_LFGList and C_LFGList.GetActivityInfoTable and SamePageDB and SamePageDB.run) then return end
+  local ok, name = pcall(function()
+    local info
+    if resultID then info = C_LFGList.GetSearchResultInfo(resultID)
+    else info = C_LFGList.GetActiveEntryInfo and C_LFGList.GetActiveEntryInfo() end
+    return info and ActivityName(info.activityIDs)
+  end)
+  if ok and name and name ~= SamePageDB.run.lfg then
+    SamePageDB.run.lfg, SamePageDB.run.wing = name, nil
+    SP.Refresh()
+  end
+end
+
+local function Listed() return SamePageDB and SamePageDB.run and SamePageDB.run.lfg or "" end
+
 function SP.DungeonName()
   if SP.InInstance() then return (GetInstanceInfo()) end
   local typed = f and f.dungeon:GetText() or ""
-  return typed ~= "" and typed or SP.round and SP.round.dungeon or ""
+  return typed ~= "" and typed or SP.round and SP.round.dungeon ~= "" and SP.round.dungeon or Listed()
 end
+
+-- Which half of Blackrock Spire: what is written in the box, else your pick, else your listing.
+function SP.Wing()
+  local typed = f and f.dungeon:GetText() or ""
+  return SP.WingIn(typed) or SamePageDB.run.wing or SP.WingIn(Listed())
+end
+
+local function NeedsWing() return SP.IsSpire(SP.DungeonName()) and not SP.Wing() end
 
 -- True when everyone else in the group already has the quest.
 local function EveryoneHas(id)
@@ -71,11 +103,11 @@ end
 local function RunQuests()
   local ticked, mine, all = {}, SP.MyQuests(), {}
   for _, q in ipairs(SP.draft.quests) do ticked[q.id] = true end
-  local name = SP.DungeonName()
-  if SP.InInstance() then return SP.ForDungeon(mine, name, SamePageDB.zone, ticked) end
+  local name, wing = SP.DungeonName(), SP.Wing()
+  if SP.InInstance() then return SP.ForDungeon(mine, name, SamePageDB.zone, ticked, wing) end
   if name ~= "" then
-    for _, q in ipairs(SP.ForDungeon(mine, name, "", {})) do all[#all + 1] = q end
-    if #all > 0 then return SP.ForDungeon(mine, name, SamePageDB.zone, ticked) end
+    for _, q in ipairs(SP.ForDungeon(mine, name, "", {}, wing)) do all[#all + 1] = q end
+    if #all > 0 or SP.IsSpire(name) then return SP.ForDungeon(mine, name, SamePageDB.zone, ticked, wing) end
   end
   for _, q in ipairs(mine) do
     if q.dungeon or ticked[q.id] then all[#all + 1] = q end
@@ -107,7 +139,7 @@ end
 -- Quests for this dungeon that can still be offered to someone in the group.
 function SP.QuestsToShare()
   local out = {}
-  if SP.demo or not IsInGroup() then return out end
+  if SP.demo or not IsInGroup() or NeedsWing() then return out end
   for _, q in ipairs(RunQuests()) do
     if not SP.shared[q.id] and C_QuestLog.IsPushableQuest(q.id) and not EveryoneHas(q.id) then
       out[#out + 1] = q
@@ -125,6 +157,7 @@ end
 -- The game allows one shared quest per click or typed command, so each press offers the next one.
 function SP.ShareNextQuest()
   if not IsInGroup() then SP.Say("join a party or raid to share quests."); return end
+  if NeedsWing() then SP.Say("Lower or Upper Blackrock Spire? Open /samepage and pick one first."); return end
   local list = SP.QuestsToShare()
   if #list == 0 and next(SP.shared) then
     wipe(SP.shared) -- pressed again after the last one: start over
@@ -296,6 +329,12 @@ local function Build()
   f.detail:SetSpacing(4)
   f.shareQuests = SP.Button(f, 340, -470, 436, 32, "", SP.ShareNextQuest, "ink", 17)
   f.share = SP.Button(f, 340, -504, 290, 28, "", SP.ShareResult)
+  -- These take the share button's place until it is known which half of the Spire you mean.
+  local function PickWing(x, text, wing)
+    return SP.Button(f, x, -470, 216, 32, text, function() SamePageDB.run.wing = wing; SP.Refresh() end, "ink", 16)
+  end
+  f.lower = PickWing(340, "Lower Spire quests", "lower")
+  f.upper = PickWing(560, "Upper Spire quests", "upper")
   f.rest = SP.Button(f, 636, -504, 140, 28, "Take a break", function() SP.ShowBreak() end)
 end
 
@@ -319,8 +358,8 @@ function SP.Refresh()
   f.quiet.Tick(SamePageDB.quiet)
   if SP.round and SP.round.dungeon ~= "" and not f.dungeon:HasFocus() then
     f.dungeon:SetText(SP.round.dungeon)
-  elseif f.dungeon:GetText() == "" and SP.InInstance() and not f.dungeon:HasFocus() then
-    f.dungeon:SetText(SP.Clean((GetInstanceInfo()), 40))
+  elseif f.dungeon:GetText() == "" and not f.dungeon:HasFocus() and SP.DungeonName() ~= "" then
+    f.dungeon:SetText(SP.Clean(SP.DungeonName(), 40))
   end
 
   SP.ShowMascot(f)
@@ -416,6 +455,10 @@ function SP.Refresh()
   f.share.Enable2(some and (IsInGroup() or SP.demo ~= nil))
   f.rest:SetText(SP.brk and "Show the break" or "Take a break")
   f.rest.Enable2(IsInGroup() or SP.demo ~= nil)
+  local pick = IsInGroup() and not SP.demo and NeedsWing() or false
+  f.lower:SetShown(pick)
+  f.upper:SetShown(pick)
+  f.shareQuests:SetShown(not pick)
   local toShare, n = SP.QuestsToShare(), SharedCount()
   local left = #toShare
   f.shareQuests.Enable2(left > 0 or next(SP.shared) ~= nil)

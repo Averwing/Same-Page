@@ -10,6 +10,10 @@
 - Clearer window. The steps are numbered, buttons have plainer names, and there's a new "Keep raid chat short" tick.
 - New command: /samepage quiet.
 
+### Fixed
+
+- Blackrock Spire now shares only Lower or only Upper quests. It follows your Looking for Group listing, or you pick with two buttons.
+
 ## v1.1.5
 
 **Release name:** Same Page v1.1.5
