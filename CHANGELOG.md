@@ -1,5 +1,13 @@
 # Same Page - Changelog
 
+## v1.1.7
+
+**Release name:** Same Page v1.1.7
+
+### Fixed
+
+- Clicking to share a quest during a fight no longer causes an error. The button waits until the fight ends.
+
 ## v1.1.6
 
 **Release name:** Same Page v1.1.6

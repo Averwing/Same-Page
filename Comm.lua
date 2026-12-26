@@ -361,7 +361,7 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
   "CHAT_MSG_ADDON", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
   "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "PLAYER_REGEN_ENABLED",
-  "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED",
+  "PLAYER_REGEN_DISABLED", "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED",
   "PLAYER_LOGOUT" }) do
   ev:RegisterEvent(e)
 end
@@ -401,6 +401,9 @@ ev:SetScript("OnEvent", function(_, e, ...)
   elseif e == "PLAYER_REGEN_ENABLED" then
     if SP.popupPending then SP.popupPending = nil; SP.Popup() end
     SP.BreakAfterCombat()
+    SP.Refresh()
+  elseif e == "PLAYER_REGEN_DISABLED" then
+    SP.Refresh() -- the share button waits out the fight
   elseif e == "PLAYER_LOGOUT" then -- also fires on /reload
     SamePageDB.run.at = GetServerTime()
   elseif e == "ZONE_CHANGED_NEW_AREA" then

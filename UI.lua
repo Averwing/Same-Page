@@ -156,6 +156,8 @@ end
 
 -- The game allows one shared quest per click or typed command, so each press offers the next one.
 function SP.ShareNextQuest()
+  -- The game blocks sharing during a fight, so don't try.
+  if InCombatLockdown and InCombatLockdown() then SP.Say("you can't share quests during a fight. Click again after it."); return end
   if not IsInGroup() then SP.Say("join a party or raid to share quests."); return end
   if NeedsWing() then SP.Say("Lower or Upper Blackrock Spire? Open /samepage and pick one first."); return end
   local list = SP.QuestsToShare()
@@ -461,8 +463,9 @@ function SP.Refresh()
   f.shareQuests:SetShown(not pick)
   local toShare, n = SP.QuestsToShare(), SharedCount()
   local left = #toShare
-  f.shareQuests.Enable2(left > 0 or next(SP.shared) ~= nil)
-  f.shareQuests:SetText(not IsInGroup() and "Join a group to share quests" or left > 0
+  local fighting = InCombatLockdown and InCombatLockdown()
+  f.shareQuests.Enable2(not fighting and (left > 0 or next(SP.shared) ~= nil))
+  f.shareQuests:SetText(fighting and "Share quests after the fight" or not IsInGroup() and "Join a group to share quests" or left > 0
     and ("Share quest %d of %d: %s"):format(n + 1, n + left, Short(toShare[1].title))
     or n > 0 and ("All %d shared. Click to go again"):format(n) or ("No %s quests to share"):format(place))
 end
