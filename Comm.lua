@@ -229,6 +229,9 @@ end
 SP.GroupChat = GroupChat
 
 local PICK = " full clear or quick run? Just type 1 = full, 2 = quick, 3 = either."
+-- Raids are busy, so by default the add-on says as little there as it can.
+function SP.Quiet() return not SP.demo and IsInRaid() and SamePageDB.quiet ~= false end
+
 local function PicksOpen() SP.round.asked, SP.round.picksUntil = true, GetTime() + 600 end
 
 -- Everyone else who hasn't answered yet.
@@ -248,7 +251,9 @@ function SP.AskInChat(dungeon)
   if again and #left == 0 then Say("everyone has answered."); return end
   PicksOpen()
   SP.Handled()
-  if again then GroupChat(SP.Clean(SP.ASK_TAG .. " " .. SP.Names(left) .. "," .. PICK, 250)) -- by name this time
+  if SP.Quiet() then -- one short line, and a count instead of a list of names
+    GroupChat(SP.ASK_TAG .. " " .. (again and (#left .. " still to answer. ") or "") .. "1 = full, 2 = quick, 3 = either?")
+  elseif again then GroupChat(SP.Clean(SP.ASK_TAG .. " " .. SP.Names(left) .. "," .. PICK, 250)) -- by name this time
   else GroupChat(SP.ASK_TAG .. PICK:gsub("^ f", " F") .. ' Short on time or new here? Add that too, like "1, 45 min, new".') end
   SP.Refresh()
 end
@@ -272,7 +277,9 @@ function SP.ShareResult()
   local ok, why = SP.CanChat()
   if not ok then Say(why); return end
   SP.Handled()
-  for i, l in ipairs(SP.SummaryLines()) do
+  local lines = SP.SummaryLines()
+  if SP.Quiet() then lines = { SP.Clean(lines[1] .. " " .. (lines[2] or ""), 250) } end
+  for i, l in ipairs(lines) do
     C_Timer.After((i - 1) * 0.4, function() if SP.CanChat() then GroupChat(l) end end)
   end
 end
@@ -363,6 +370,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
     if ... == ADDON then
       SamePageDB = SamePageDB or {}
       if SamePageDB.popup == nil then SamePageDB.popup = true end
+      if SamePageDB.quiet == nil then SamePageDB.quiet = true end
       -- Forget the last group if you have been logged out for an hour.
       SP.InitMinimap()
       local run = SamePageDB.run

@@ -1,4 +1,4 @@
-SAME PAGE v1.1.5 for World of Warcraft: Forever 1.60.1
+SAME PAGE v1.1.6 for World of Warcraft: Forever 1.60.1
 
 INSTALL
 1. Close the game.
@@ -14,6 +14,7 @@ USE
 /samepage demo raid  the same, with a made-up raid
 /samepage minimap show or hide the minimap button
 /samepage popup   turn opening by itself on or off
+/samepage quiet   turn short raid chat on or off
 
 The window opens by itself the first time your group enters a dungeon or raid. Doing the check
 before you go in is still best. Works in parties and raids of up to 40.

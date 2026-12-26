@@ -1,5 +1,15 @@
 # Same Page - Changelog
 
+## v1.1.6
+
+**Release name:** Same Page v1.1.6
+
+### Changed
+
+- Less talk in raids. Questions and results are one short line, and a break is only announced when it starts. Press Start now once your raid is ready.
+- Clearer window. The steps are numbered, buttons have plainer names, and there's a new "Keep raid chat short" tick.
+- New command: /samepage quiet.
+
 ## v1.1.5
 
 **Release name:** Same Page v1.1.5

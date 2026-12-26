@@ -37,7 +37,11 @@ local function NeedsChat()
   end
   return false
 end
-local function Tell(text) if NeedsChat() and SP.CanChat() then SP.GroupChat(SP.Clean(SP.ASK_TAG .. " " .. text, 250)) end end
+-- short: what to say in a raid that is keeping chat short. Without it, nothing is said there.
+local function Tell(text, short)
+  if SP.Quiet() then text = short end
+  if text and NeedsChat() and SP.CanChat() then SP.GroupChat(SP.Clean(SP.ASK_TAG .. " " .. text, 250)) end
+end
 
 local Draw
 local function Clear() if SP.brk then lastId = SP.brk.id end; SP.brk, setup = nil, false; Draw(); SP.Refresh() end
@@ -82,7 +86,7 @@ function Begin(ends, mine) -- mine: started from here, so tell the others
   for guid, v in pairs(b.votes) do if v == false then b.back[guid] = true end end -- they stayed
   if mine then
     Send("s", b.by, b.mins, "on", GetServerTime() + math.floor(ends - GetTime() + 0.5))
-    Tell(("Break time! %d min. Type \"back\" when you're back."):format(b.mins))
+    Tell(("Break time! %d min. Type \"back\" when you're back."):format(b.mins), ("Break time! %d min."):format(b.mins))
   end
   Sound()
   Draw()

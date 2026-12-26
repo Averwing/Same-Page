@@ -183,11 +183,11 @@ local function Build()
 
   -- Your scrap of the map on the left: your answers
   SP.Text(f, 34, -56, 200, 27, SP.RED, "My note", true)
-  SP.Text(f, 28, -98, 290, 16, SP.INK, "How long do you have?")
+  SP.Text(f, 28, -98, 290, 16, SP.INK, "1. How long can you play?")
   f.time = Choices(f, -118, { 48, 48, 48, 54, 76 }, {
     { label = "30m", value = 30 }, { label = "60m", value = 60 }, { label = "90m", value = 90 },
     { label = "120m", value = 120 }, { label = "No limit", value = 0 } }, "time")
-  SP.Text(f, 28, -152, 290, 16, SP.INK, "What kind of run?")
+  SP.Text(f, 28, -152, 290, 16, SP.INK, "2. What kind of run?")
   f.style = Choices(f, -172, { 96, 96, 84 }, {
     { label = "Full clear", value = "full" }, { label = "Quick run", value = "quick" },
     { label = "Either", value = "any" } }, "style")
@@ -222,12 +222,29 @@ local function Build()
     GameTooltip:Show()
   end)
   f.ask:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  f.new = SP.Button(f, 173, -438, 143, 30, "Start over", function()
+  f.new = SP.Button(f, 173, -438, 143, 30, "New check", function()
     if SP.demo then SP.Reset(); return end
     wipe(SP.draft.quests)
     SP.draft.first = nil
     SP.NewRound(f.dungeon:GetText())
   end)
+
+  local function Tip(b, title, line)
+    b:SetScript("OnEnter", function()
+      GameTooltip:SetOwner(b, "ANCHOR_TOP")
+      GameTooltip:SetText(title)
+      GameTooltip:AddLine(line, 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  Tip(f.new, "New check", "Clears everyone's answers and starts again.")
+  f.quiet = SP.Check(f, 344, -446, 240, 14, function()
+    SamePageDB.quiet = not SamePageDB.quiet
+    SP.Refresh()
+  end)
+  f.quiet.text:SetText("Keep raid chat short")
+  Tip(f.quiet, "Keep raid chat short", "In raids, questions and results are one short line, and a break is only announced when it starts.")
 
   -- The page everyone shares
   SP.Text(f, 380, -20, 200, 40, SP.SEPIA, "Same Page", true)
@@ -299,6 +316,7 @@ function SP.Refresh()
     for _, b in ipairs(set) do b.Circle(SP.draft[set.key] == b.value) end
   end
   f.first.Tick(SP.draft.first)
+  f.quiet.Tick(SamePageDB.quiet)
   if SP.round and SP.round.dungeon ~= "" and not f.dungeon:HasFocus() then
     f.dungeon:SetText(SP.round.dungeon)
   elseif f.dungeon:GetText() == "" and SP.InInstance() and not f.dungeon:HasFocus() then
@@ -313,7 +331,7 @@ function SP.Refresh()
   f.page = math.max(1, math.min(f.page, pages))
   f.prev:SetShown(f.page > 1)
   f.next:SetShown(f.page < pages)
-  f.questHead:SetText(("Quests you need (%d/%d)"):format(#SP.draft.quests, SP.MAX_QUESTS))
+  f.questHead:SetText(("3. Quests you need (%d/%d)"):format(#SP.draft.quests, SP.MAX_QUESTS))
   f.noQuests:SetShown(#quests == 0)
   for i, row in ipairs(f.rows) do
     local q = quests[(f.page - 1) * QROWS + i]
@@ -328,9 +346,9 @@ function SP.Refresh()
 
   f.send.Enable2(SP.draft.time ~= nil and SP.draft.style ~= nil)
   local mine = SP.round and SP.answers[UnitGUID("player")]
-  f.send:SetText(SP.draft.time == nil and "Pick how long you have first"
-    or SP.draft.style == nil and "Pick a kind of run first"
-    or mine and "Update my line" or "Add to the page")
+  f.send:SetText(SP.draft.time == nil and "First pick a time (step 1)"
+    or SP.draft.style == nil and "Now pick a run (step 2)"
+    or mine and "Update my answers" or "4. Send my answers")
 
   local roster = SP.Roster()
   local seen = SP.SeenQuests()
@@ -388,13 +406,13 @@ function SP.Refresh()
       if most > 0 and #r.quests > most then lines[#lines + 1] = "and " .. (#r.quests - most) .. " more" end
     end
     f.detail:SetText(table.concat(lines, "\n"))
-    if (f.detail:GetStringHeight() or 0) <= 160 then break end
+    if (f.detail:GetStringHeight() or 0) <= 134 then break end
   end
   local place = SP.InRaid() and "raid" or "dungeon"
   f.place:SetText(place == "raid" and "Raid:" or "Dungeon:")
   local some = #r.quests > 0 or #r.waiting < #roster
   f.share:SetText(not IsInGroup() and not SP.demo and "Join a group to share the result"
-    or some and "Share result in " .. SP.ChatName() or "No answers to share yet")
+    or some and "Post result in " .. SP.ChatName() or "No answers to share yet")
   f.share.Enable2(some and (IsInGroup() or SP.demo ~= nil))
   f.rest:SetText(SP.brk and "Show the break" or "Take a break")
   f.rest.Enable2(IsInGroup() or SP.demo ~= nil)
@@ -454,7 +472,7 @@ function SP.Demo(raid)
     end
   end
   SP.Show()
-  SP.Say("demo group loaded. Nothing is sent. Press Start over to leave the demo.")
+  SP.Say("demo group loaded. Nothing is sent. Press New check to leave the demo.")
 end
 
 SLASH_SAMEPAGE1, SLASH_SAMEPAGE2 = "/samepage", "/spg"
@@ -469,7 +487,11 @@ SlashCmdList.SAMEPAGE = function(msg)
     SP.ShowBreak(m and math.max(1, math.min(60, m)))
   elseif msg == "popup" then
     SP.TogglePopup()
+  elseif msg == "quiet" then
+    SamePageDB.quiet = not SamePageDB.quiet
+    SP.Say("short raid chat is now " .. (SamePageDB.quiet and "on." or "off."))
+    SP.Refresh()
   elseif msg == "minimap" then SP.ToggleMinimap()
-  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage break suggests a break. /samepage demo or /samepage demo raid shows an example. /samepage popup turns auto-open on or off. /samepage minimap hides or shows the minimap button.")
+  elseif msg == "help" then SP.Say("/samepage opens the window. /samepage quests shares your next quest for this dungeon. /samepage break suggests a break. /samepage demo or /samepage demo raid shows an example. /samepage popup turns auto-open on or off. /samepage quiet turns short raid chat on or off. /samepage minimap hides or shows the minimap button.")
   else SamePage_Toggle() end
 end
