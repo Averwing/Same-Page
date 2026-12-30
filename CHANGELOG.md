@@ -1,5 +1,14 @@
 # Same Page - Changelog
 
+## v1.1.8
+
+**Release name:** Same Page v1.1.8
+
+### Fixed
+
+- Your quest list now shows only the quests for the dungeon you picked.
+- Clank no longer asks "Lower or upper?" once it knows.
+
 ## v1.1.7
 
 **Release name:** Same Page v1.1.7

@@ -104,8 +104,11 @@ function SP.ShowMascot(f)
     raid = kind == "raid"
   end
   local _, who, line, i = SP.MascotFor(name, id, raid)
-  if f.mascot.i == i then return end
-  f.mascot.i = i
+  -- Clank stops asking once it knows which half of the Spire you're doing.
+  local wing = SP.IsSpire(name) and (SP.WingIn(name) or SP.Wing())
+  if wing then line = wing == "upper" and "Upper it is. Up we climb!" or "Lower it is. Mind the ledges." end
+  if f.mascot.i == i and f.mascot.said == line then return end
+  f.mascot.i, f.mascot.said = i, line
   Crop(f.mascot.art, (i - 1) % 7 * CELL, math.floor((i - 1) / 7) * CELL, CELL, CELL)
   f.mascot.name:SetText(who)
   f.mascot.line:SetText(line)

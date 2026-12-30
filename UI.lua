@@ -367,7 +367,10 @@ function SP.Refresh()
   SP.ShowMascot(f)
   f.ask:SetText(SP.round and SP.round.asked and "Ask again" or "Ask in chat")
 
-  local quests = SP.MyQuests()
+  -- With a dungeon known, the list holds only its quests (and any you ticked).
+  local named = SP.DungeonName() ~= ""
+  local quests = named and RunQuests() or SP.MyQuests()
+  f.noQuests:SetText(named and "No quests for this dungeon." or "Your quest log is empty.")
   local pages = math.max(1, math.ceil(#quests / QROWS))
   f.page = math.max(1, math.min(f.page, pages))
   f.prev:SetShown(f.page > 1)

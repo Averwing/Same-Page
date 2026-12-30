@@ -250,7 +250,8 @@ function SP.ForDungeon(quests, dungeon, zone, ticked, wing)
     local head = Plain(q.header)
     local match = #want >= 4 and #head >= 4 and (head:find(want, 1, true) or want:find(head, 1, true))
     local other = spire and wing and wingOf[Plain(q.title)] and wingOf[Plain(q.title)] ~= wing
-    if ticked[q.id] or not other and (match or (q.dungeon and zone ~= "" and head == zone)) then out[#out + 1] = q end
+    local mine = spire and wing and wingOf[Plain(q.title)] == wing -- wherever the log files it
+    if ticked[q.id] or not other and (mine or match or (q.dungeon and zone ~= "" and head == zone)) then out[#out + 1] = q end
   end
   return out
 end
