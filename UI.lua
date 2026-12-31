@@ -65,23 +65,36 @@ function SP.NoteListing(resultID)
     return info and ActivityName(info.activityIDs)
   end)
   if ok and name and name ~= SamePageDB.run.lfg then
-    SamePageDB.run.lfg, SamePageDB.run.wing = name, nil
+    -- The newest word on where you're going wins, so forget what was typed or picked before.
+    SamePageDB.run.lfg, SamePageDB.run.wing, SamePageDB.run.typed = name, nil, nil
+    if SP.round and not SP.demo then SP.round.dungeon = SP.Clean(name, 40) end
     SP.Refresh()
   end
 end
 
 local function Listed() return SamePageDB and SamePageDB.run and SamePageDB.run.lfg or "" end
 
+-- Only what you typed yourself, not what the add-on wrote in the box.
+local function Typed() return SamePageDB and SamePageDB.run and SamePageDB.run.typed or "" end
+local function RoundName() return SP.round and SP.round.dungeon or "" end
+
 function SP.DungeonName()
+  if SP.demo then return RoundName() end
   if SP.InInstance() then return (GetInstanceInfo()) end
-  local typed = f and f.dungeon:GetText() or ""
-  return typed ~= "" and typed or SP.round and SP.round.dungeon ~= "" and SP.round.dungeon or Listed()
+  return Typed() ~= "" and Typed() or RoundName() ~= "" and RoundName() or Listed()
 end
 
--- Which half of Blackrock Spire: what is written in the box, else your pick, else your listing.
+-- Which half of Blackrock Spire: what you typed, else your pick, else the group's check, else your listing.
 function SP.Wing()
-  local typed = f and f.dungeon:GetText() or ""
-  return SP.WingIn(typed) or SamePageDB.run.wing or SP.WingIn(Listed())
+  return SP.WingIn(Typed()) or SamePageDB.run.wing or SP.WingIn(RoundName()) or SP.WingIn(Listed())
+end
+
+-- What the box says. Inside the Spire the game's own name leaves out which half it is.
+local function BoxText()
+  local name = SP.DungeonName() or ""
+  local wing = SP.IsSpire(name) and not SP.WingIn(name) and SP.Wing()
+  if wing then name = (wing == "upper" and "Upper " or "Lower ") .. name end
+  return SP.Clean(name, 40)
 end
 
 local function NeedsWing() return SP.IsSpire(SP.DungeonName()) and not SP.Wing() end
@@ -306,7 +319,15 @@ local function Build()
 
   Handle(4, -486, 304, 88)
   SP.BuildMascot(f)
-  f.dungeon:SetScript("OnTextChanged", function() SP.ShowMascot(f) end) -- it changes as you type
+  f.dungeon:SetScript("OnTextChanged", function(box, byYou) -- the page follows as you type
+    if byYou and not SP.demo then
+      local text = box:GetText()
+      SamePageDB.run.typed = text ~= "" and text or nil
+      SP.Refresh()
+    end
+    SP.ShowMascot(f)
+  end)
+  f.dungeon:SetScript("OnEditFocusLost", function() SP.Refresh() end)
 
   -- Each player is a stop on the trail
   f.people, f.whoPage = {}, 1
@@ -358,11 +379,7 @@ function SP.Refresh()
   end
   f.first.Tick(SP.draft.first)
   f.quiet.Tick(SamePageDB.quiet)
-  if SP.round and SP.round.dungeon ~= "" and not f.dungeon:HasFocus() then
-    f.dungeon:SetText(SP.round.dungeon)
-  elseif f.dungeon:GetText() == "" and not f.dungeon:HasFocus() and SP.DungeonName() ~= "" then
-    f.dungeon:SetText(SP.Clean(SP.DungeonName(), 40))
-  end
+  if not f.dungeon:HasFocus() and f.dungeon:GetText() ~= BoxText() then f.dungeon:SetText(BoxText()) end
 
   SP.ShowMascot(f)
   f.ask:SetText(SP.round and SP.round.asked and "Ask again" or "Ask in chat")

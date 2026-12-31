@@ -1,5 +1,14 @@
 # Same Page - Changelog
 
+## v1.1.9
+
+**Release name:** Same Page v1.1.9
+
+### Fixed
+
+- The dungeon now changes when you list or join a new group, and clears when you leave. It used to stay on the last one.
+- Your note, the group's answers and the quests you've shared are kept through a /reload.
+
 ## v1.1.8
 
 **Release name:** Same Page v1.1.8

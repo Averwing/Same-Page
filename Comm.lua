@@ -152,11 +152,11 @@ local function UseRound(id)
   if SP.round and id < SP.round.id then return false end
   SP.round = { id = id, dungeon = "" }
   wipe(SP.answers)
-  wipe(SP.draft.quests)
-  SP.draft.first = nil
   SP.reminded = nil
-  -- After a /reload the group sends the same check again, so do not open for it twice.
+  -- After a /reload the group sends the same check again, so keep your note and do not open for it twice.
   if SamePageDB.run.round ~= id then
+    wipe(SP.draft.quests)
+    SP.draft.first = nil
     SamePageDB.run.round = id
     SP.Popup()
   end
@@ -200,7 +200,10 @@ function SP.OnMessage(msg)
   if not UseRound(f[2]) then return end
   if kind == "S" then
     lastRound = GetTime()
-    if f[4] and f[4] ~= "" then SP.round.dungeon = SP.Clean(f[4], 40) end
+    local name = SP.Clean(f[4] or "", 40)
+    if name ~= "" and name ~= SP.round.dungeon then
+      SP.round.dungeon, SamePageDB.run.typed = name, nil
+    end
   elseif kind == "A" then
     local t = tonumber(f[4])
     if t and (t ~= t or t < 0 or t > 720) then t = nil end
@@ -344,6 +347,7 @@ local function OnEnterDungeon()
   if kind ~= "party" and kind ~= "raid" or not name or name == "" or not SP.CanSend() then return end
   if SamePageDB.run.places[name] then return end
   SamePageDB.run.places[name] = true
+  if not SP.IsSpire(name) then SamePageDB.run.typed = nil end -- you're there now
   wipe(SP.shared)
   if SP.round and SP.round.dungeon == "" then SP.round.dungeon = SP.Clean(name, 40) end
   local handled = SamePageDB.run.handled
@@ -357,6 +361,48 @@ local function OnEnterDungeon()
 end
 
 local wasGrouped, groupSize, questTimer = false, 0, false
+
+-- Your note, the check and the quests already shared are kept through a /reload or a quick relog.
+-- Times are kept as ages, because GetTime starts over with the computer.
+local function Keep()
+  local run, now = SamePageDB.run, GetTime()
+  run.at, run.keep = GetServerTime(), nil
+  if SP.demo then return end
+  local k = { who = UnitGUID("player"), size = GetNumGroupMembers(), grouped = IsInGroup() and true or false,
+    draft = SP.draft, shared = SP.shared, answers = {}, reminded = SP.reminded }
+  if SP.round then
+    k.round = { id = SP.round.id, dungeon = SP.round.dungeon, asked = SP.round.asked,
+      picks = SP.round.picksUntil and SP.round.picksUntil - now }
+  end
+  for guid, a in pairs(SP.answers) do
+    k.answers[guid] = { time = a.time, style = a.style, first = a.first, quests = a.quests,
+      viaChat = a.viaChat, age = now - (a.at or now) }
+  end
+  run.keep = k
+end
+
+local function Restore()
+  local run = SamePageDB.run
+  local k = run.keep
+  run.keep = nil
+  if not k then return end
+  if k.who ~= UnitGUID("player") then SamePageDB.run = { places = {} }; return end -- another character
+  local away, now = math.max(0, GetServerTime() - (run.at or 0)), GetTime()
+  SP.draft = k.draft or SP.draft
+  SP.draft.quests = SP.draft.quests or {}
+  if not k.grouped then return end
+  if not IsInGroup() then SP.Reset(); return end -- the group is gone
+  groupSize = k.size or 0
+  SP.shared, SP.reminded = k.shared or {}, k.reminded
+  if not k.round or SP.round then return end
+  SP.round = { id = k.round.id, dungeon = k.round.dungeon or "", asked = k.round.asked,
+    picksUntil = k.round.picks and now + k.round.picks - away }
+  for guid, a in pairs(k.answers or {}) do
+    a.at, a.age = now - (a.age or 0) - away, nil
+    a.quests = a.quests or {}
+    SP.answers[guid] = a
+  end
+end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
   "CHAT_MSG_ADDON", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
@@ -405,7 +451,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
   elseif e == "PLAYER_REGEN_DISABLED" then
     SP.Refresh() -- the share button waits out the fight
   elseif e == "PLAYER_LOGOUT" then -- also fires on /reload
-    SamePageDB.run.at = GetServerTime()
+    Keep()
   elseif e == "ZONE_CHANGED_NEW_AREA" then
     SP.NoteZone()
   elseif e == "QUEST_LOG_UPDATE" or e == "UNIT_QUEST_LOG_CHANGED" then -- fires in bursts
@@ -417,6 +463,7 @@ ev:SetScript("OnEvent", function(_, e, ...)
     if e == "PLAYER_ENTERING_WORLD" then
       SP.NoteZone()
       local login, reload = ...
+      if login or reload then Restore() end
       if SP.InInstance() and not login and not reload then C_Timer.After(3, OnEnterDungeon) end
     end
     local size = GetNumGroupMembers()
